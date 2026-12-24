@@ -1,0 +1,107 @@
+import { randomUUID } from 'node:crypto';
+import * as fs from 'node:fs/promises';
+import { join } from 'node:path';
+
+export interface Theme {
+    name: string;
+    type: 'light' | 'dark';
+    colors: Record<string, string>;
+    tokenColors: unknown[];
+    semanticTokenColors: Record<string, unknown>;
+}
+
+export function filename(name: string) {
+    const slug = name.trim().normalize().toLowerCase().replace(/\s+/gu, '-');
+    if (/\p{C}|\p{Zl}|\p{Zp}/u.test(name) || !/^[\p{L}\p{M}\p{Nd}_-]+$/u.test(slug)
+        || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/.test(slug)) {
+        throw new Error('Use letters, numbers, spaces, underscores or hyphens. Avoid reserved device names.');
+    }
+    if (Buffer.byteLength(slug) > 250 || name.length > 250) {
+        throw new Error('Shorten the name to fit a 255-byte filename.');
+    }
+    return slug + '.json';
+}
+
+async function checkLibrary(dir: string) {
+    if (!(await fs.lstat(dir)).isDirectory()) {
+        throw new Error('Use a regular theme-arts folder, not a symbolic link.');
+    }
+}
+
+export async function read(dir: string, file: string) {
+    await checkLibrary(dir);
+    const path = join(dir, file);
+    const stat = await fs.lstat(path);
+    if (!stat.isFile() || stat.size > 4 * 1024 * 1024) {
+        throw new Error('Expected a regular theme file up to 4 MiB.');
+    }
+    const bytes = await fs.readFile(path);
+    const theme: Theme = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    if (filename(theme.name) !== file || !['light', 'dark'].includes(theme.type)
+        || !theme.colors || typeof theme.colors !== 'object' || Array.isArray(theme.colors)
+        || !Object.values(theme.colors).every(value => typeof value === 'string')
+        || !Array.isArray(theme.tokenColors) || 'include' in theme) {
+        throw new Error('Invalid managed theme.');
+    }
+    return { theme, bytes };
+}
+
+export async function list(dir: string): Promise<Theme[]> {
+    await fs.mkdir(dir, { recursive: true });
+    await checkLibrary(dir);
+    const themes: Theme[] = [];
+    for (const file of await fs.readdir(dir)) {
+        if (!file.endsWith('.json')) continue;
+        try {
+            themes.push((await read(dir, file)).theme);
+        } catch {
+            // An unreadable or incomplete file must not hide other themes.
+        }
+    }
+    return themes;
+}
+
+export async function create(dir: string, name: string, type: Theme['type']) {
+    const file = filename(name);
+    await fs.mkdir(dir, { recursive: true });
+    await checkLibrary(dir);
+    const theme: Theme = { name: name.trim().normalize(), type, colors: {}, tokenColors: [], semanticTokenColors: {} };
+    return (await persist(dir, file, theme)).theme;
+}
+
+export async function persist(dir: string, file: string, theme: Theme, base?: Buffer) {
+    const bytes = Buffer.from(JSON.stringify(theme, null, 2) + '\n');
+    if (bytes.length > 4 * 1024 * 1024) throw new Error('Theme exceeds 4 MiB.');
+    const target = join(dir, file);
+    const temp = join(dir, '.' + randomUUID() + '.tmp');
+    await checkLibrary(dir);
+    const handle = await fs.open(temp, 'wx', 0o600);
+    try {
+        try {
+            await handle.writeFile(bytes);
+            await handle.sync();
+        } finally {
+            await handle.close();
+        }
+        const staged = await fs.readFile(temp);
+        JSON.parse(staged.toString());
+        if (!staged.equals(bytes)) throw new Error('Staged theme verification failed.');
+        await checkLibrary(dir);
+        if (base) {
+            if (!(await read(dir, file)).bytes.equals(base)) throw new Error('Theme changed on disk.');
+            await fs.rename(temp, target);
+        } else {
+            // Linking publishes the complete file only if no target exists.
+            await fs.link(temp, target);
+        }
+        if (process.platform !== 'win32') {
+            const folder = await fs.open(dir, 'r');
+            try { await folder.sync(); } finally { await folder.close(); }
+        }
+        const verified = await read(dir, file);
+        if (!verified.bytes.equals(bytes)) throw new Error('Theme verification failed.');
+        return verified;
+    } finally {
+        await fs.rm(temp, { force: true });
+    }
+}
