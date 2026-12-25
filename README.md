@@ -1,18 +1,114 @@
 # Theme Arts
 
-Design a color theme inside VS Code. Pick a part of a miniature workbench, change its color, and see how it looks alongside the rest of the window.
+Design a color theme inside VS Code, save it locally and try it in a real editor window. **Marketplace publishing is disabled.** You can use every step below without a publisher account.
 
-**Local preview.** Theme Arts creates installable theme packages. Marketplace publishing is disabled.
+## Install on a Mac
 
-## Workflow
+Use desktop Visual Studio Code. This build was tested on VS Code 1.151.1 for Apple silicon. The editor extension is **Theme Arts** (`theme-arts-local.theme-arts`). Installing it adds commands and leaves your current color theme alone.
 
-1. Run **Theme Arts: New Theme**, choose Light or Dark, and give the theme a name. You can also import a standalone VS Code color theme.
-2. Select a tab, line of code, terminal color, or other detail in the preview. Search by VS Code color ID when you know exactly what you want.
-3. Enter HEX or switch to RGB. Adjust hue, saturation, brightness, and opacity. Valid changes save automatically in `$HOME/theme-arts/<theme-name>.json`.
-4. Run **Theme Arts: Package Theme** to review listing details and export a standalone VSIX. Packaging requires a VS Code desktop release with Node 22 or newer.
-5. Run **Theme Arts: Use Theme in VS Code**. Choose the verified VSIX in **Extensions: Install from VSIX…**, then select its label in **Preferences: Color Theme**. To switch back, choose the previous theme. Color overrides can affect the result. Use a higher version for updates.
+### Already installed?
 
-**Saved** means Theme Arts has checked the file on disk. A failed write must leave a visible warning and a way to recover the edit. Editing works offline and leaves your active VS Code settings alone.
+Press **⇧⌘P** (Shift–Command–P), type **Theme Arts** and choose **Theme Arts: New Theme**. If the commands are missing after installing or updating, run **Developer: Reload Window**. Save any unfinished work first.
+
+### Install the ready-made VSIX
+
+In VS Code, press **⇧⌘P**, choose **Extensions: Install from VSIX…** and select **theme-arts-local.vsix**. Review any trust prompt. Only install a build you trust. No Node installation is needed for this route.
+
+Or open Terminal in the folder containing the VSIX and run the following commands.
+
+```sh
+code --install-extension ./theme-arts-local.vsix --force
+code --list-extensions --show-versions | grep -i '^theme-arts-local\.theme-arts@'
+```
+
+Expect `theme-arts-local.theme-arts@0.0.1`. The `--force` flag allows reinstalling the same local version. These commands target the default VS Code profile. For a named profile, add `--profile "Profile Name"` to each `code` command, using an existing profile name.
+
+If Terminal says **command not found: code**, run **Shell Command: Install 'code' command in PATH** from the Command Palette, then open a new Terminal. For a standard installation you can also run the following command.
+
+```sh
+"/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code" --install-extension ./theme-arts-local.vsix --force
+```
+
+### Build or update from the repository
+
+Use Node.js 24 or newer with npm. From the repository root, run the following commands.
+
+```sh
+npm ci --ignore-scripts
+npm run install:local
+```
+
+The first command restores locked dependencies. The second compiles the editor, creates `theme-arts-local.vsix` in the repository root and installs it using `code`. After source edits, repeat `npm run install:local` and reload the VS Code window. Repeat the dependency step when the lockfile changes. To build without installing, run `npm run package:local`.
+
+## First test in two minutes
+
+1. Open **⇧⌘P → Theme Arts: New Theme**. Choose **Dark**, enter **Night Shift** and press Return. Use another unique name if it already exists.
+2. In **Workbench**, search for `editor.background` and press Return. Enter `#172334` in **HEX** and press Return. The miniature editor should turn dark blue. Your actual VS Code window keeps its current theme.
+3. Search for `activityBar.inactiveForeground` and set it to `#86B7FF`. Try **Undo** and **Redo**. Wait for **Saved**.
+4. Close the Theme Arts tab. Run **Theme Arts: Open Theme**, choose **Night Shift** and search for `editor.background` again. Confirm the value is `#172334`.
+
+Theme Arts checks each saved file on disk. Names become lowercase filenames with spaces replaced by hyphens. Inspect the example in Terminal with these commands.
+
+```sh
+open "$HOME/theme-arts"
+cat "$HOME/theme-arts/night-shift.json"
+```
+
+## Edit a theme
+
+- **Import** — Run **Theme Arts: Import Theme** and pick a standalone Light or Dark theme JSON file. The editor works on a copy in `~/theme-arts`. If asked, choose a new name. Use strict JSON without comments, trailing commas, duplicate keys, external includes or references to separate token files.
+- **Workbench** — Click the preview or search by name or color ID. When a region has several roles, choose the foreground or background ID. Filter by area or **Changed only**. For a missing extension-defined ID, enter the complete key and choose **Add custom ID**. The first color saves it.
+- **Colors** — Enter HEX, switch to RGB or move the hue, saturation, brightness and opacity controls. Press Return, leave the field or release the slider to save. Escape cancels an unfinished edit. **Reset** removes the selected override. Recent swatches remember the last six colors. Contrast advice appears for known text and background pairs.
+- **Syntax** — Select a TextMate rule or enter a scope such as `comment` and choose **Add rule**. Set foreground and font styles. **Plain** explicitly clears styling. **Inherit style** removes that override. In the code preview, use the left and right arrows to explore tokens and Return to inspect one.
+- **Semantic** — Set semantic highlighting to **On**, **Off** or **Inherit**. Add a selector such as `variable.readonly:typescript`. Choose an opaque foreground and set each style to **On**, **Off** or **Inherit**. The preview uses sample tokens. For real code, run **Developer: Inspect Editor Tokens and Scopes** with the cursor on a token.
+
+## Try your design as a real VS Code theme
+
+The editor VSIX installs the design tool. **Package Theme** creates a second, independent VSIX for the colors you designed. Packaging uses VS Code's built-in Node runtime and requires Node 22 or newer in VS Code.
+
+1. Note the current selection in **Preferences: Color Theme** so you can switch back. Return to the Theme Arts tab. Finish pending edits and wait for **Saved**.
+2. Run **Theme Arts: Package Theme**. For a local trial, use these example values.
+
+   | Prompt | Example |
+   | --- | --- |
+   | Publisher ID | `local-preview` |
+   | Extension name | `night-shift` |
+   | Display name | Night Shift |
+   | Public description | Dark blue editor colors for local testing. |
+   | Stable version | `0.1.0` |
+
+3. Choose **All rights reserved** or supply a reviewed plain-text license. Save to a new file, for example `~/local-preview.night-shift-0.1.0.vsix`. Review the generated README, destination and public fields. Choose **Package**. No upload occurs.
+4. Keep the saved theme tab active. Run **Theme Arts: Use Theme in VS Code**, choose **Install from VSIX…** and select the new **theme** file. Choose **Choose Color Theme** if offered, or press **⌘K** then **⌘T** and select **Night Shift**.
+5. Check a real source file, tabs and terminal. To restore your previous theme, press **⌘K** then **⌘T** and select it. For another iteration, keep the same publisher and extension name, increase the version to `0.1.1` and export a new file.
+
+To install the example theme directly from Terminal instead of step 4, run the following command and then choose **Night Shift** in the color theme picker.
+
+```sh
+code --install-extension "$HOME/local-preview.night-shift-0.1.0.vsix"
+```
+
+## Troubleshooting and recovery
+
+| Symptom | What to do |
+| --- | --- |
+| Commands missing | Open Extensions with **⇧⌘X**, search for `@id:theme-arts-local.theme-arts`, check the active profile and enable the extension. Reload the window. |
+| Read-only | Close the other window editing this theme, then choose **Reload**. |
+| Not saved | Keep the editor open. Check file permissions and free space, then **Retry** or **Export Copy**. If only a memory draft exists, export before quitting. |
+| Recovered draft | Compare the on-disk and draft values. Choose **Recover** to save the draft or **Export Copy** to keep a separate file. |
+| Conflict | **Compare** reviews changes. **Keep Both** saves the pending version under a new name. **Reload** discards pending changes after confirmation. |
+| Package blocked | Finish or clear unfinished color, scope or selector inputs. Resolve save errors. Check the reported unsupported import field and use a new output filename. Package again after editing the theme or moving the VSIX. |
+| Installed colors differ | Check the selected label and version, user and workspace color overrides, semantic highlighting and language extensions. The miniature preview is approximate. |
+
+## Uninstall
+
+Switch back to another color theme before removing the example theme. The first command removes the sample theme only if you installed it using the example IDs. The second removes the design tool.
+
+```sh
+code --uninstall-extension local-preview.night-shift
+code --uninstall-extension theme-arts-local.theme-arts
+```
+
+You can also use **Extensions → Theme Arts → Uninstall**. Your saved JSON library in `~/theme-arts` and exported VSIX files remain on disk. Back up the library before deleting files manually.
 
 ## End-to-end verification
 

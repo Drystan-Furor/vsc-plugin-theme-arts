@@ -1,5 +1,7 @@
 {
   "name": "theme-arts",
+  "publisher": "theme-arts-local",
+  "description": "Design, preview and package VS Code color themes locally.",
   "displayName": "Theme Arts",
   "version": "0.0.1",
   "license": "Apache-2.0",
@@ -74,7 +76,9 @@
     "smoke:marketplace": "npm run compile && node --test integration/marketplace.it.cjs",
     "test:e2e": "npm run compile && node --test integration/editor.e2e.cjs",
     "test:container": "docker build -f integration/Dockerfile -t theme-arts-e2e . && docker run --rm --init --network none --shm-size=1g theme-arts-e2e",
-    "test:vscode": "npm run compile && node integration/run-vscode.cjs"
+    "test:vscode": "npm run compile && node integration/run-vscode.cjs",
+    "package:local": "vsce package --allow-missing-repository --no-rewrite-relative-links --out theme-arts-local.vsix",
+    "install:local": "npm run package:local && code --install-extension ./theme-arts-local.vsix --force"
   },
   "devDependencies": {
     "@types/node": "16.18.126",
