@@ -1,3 +1,4 @@
+import { packageTheme } from './packageCommand';
 import { ColorHistory } from './history';
 import { attach } from './editor';
 import { homedir } from 'node:os';
@@ -91,6 +92,7 @@ export async function deactivate() {
 
 export function activate(context: vscode.ExtensionContext) {
     const dir = join(homedir(), 'theme-arts');
+    const snapshots = new Map<vscode.WebviewPanel, () => Promise<Buffer>>();
     const histories = new Map<string, { base: string; history: ColorHistory }>();
     const recovery = new Recovery(dir, join(context.globalStorageUri.fsPath, 'drafts'));
 
@@ -111,8 +113,10 @@ export function activate(context: vscode.ExtensionContext) {
             const drain = attach(panel, recovery, initial, writer, async () => writer ??= await claim(),
                 context.globalState, histories);
             panels.set(file, panel);
+            snapshots.set(panel, drain.snapshot);
             panel.onDidDispose(() => {
                 panels.delete(file);
+                snapshots.delete(panel);
                 const closing = drain().finally(() => writer?.release());
                 pending.set(file, closing);
                 void closing.finally(() => pending.delete(file)).catch(error => window.showErrorMessage(String(error)));
@@ -142,6 +146,16 @@ export function activate(context: vscode.ExtensionContext) {
             }
         }));
     }
+
+    context.subscriptions.push(vscode.commands.registerCommand('themeArts.packageTheme', async () => {
+        try {
+            const active = [...snapshots].find(([panel]) => panel.active);
+            if (!active) throw new Error('Open the theme in Theme Arts before packaging.');
+            await packageTheme(active[1], context.globalState);
+        } catch (error) {
+            void window.showErrorMessage('Theme Arts: ' + String(error));
+        }
+    }));
 
     register('themeArts.newTheme', newTheme);
     register('themeArts.importTheme', importTheme);

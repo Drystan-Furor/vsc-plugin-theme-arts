@@ -31,8 +31,22 @@
         "command": "themeArts.importTheme",
         "category": "Theme Arts",
         "title": "Import Theme"
+      },
+      {
+        "command": "themeArts.packageTheme",
+        "category": "Theme Arts",
+        "title": "Package Theme"
       }
-    ]
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "themeArts.packageTheme",
+          "when": "activeWebviewPanelId == themeArts.editor",
+          "group": "themeArts"
+        }
+      ]
+    }
   },
   "scripts": {
     "compile": "tsc",
@@ -41,9 +55,17 @@
   "devDependencies": {
     "@types/node": "16.18.126",
     "@types/vscode": "1.74.0",
+    "@types/xml2js": "0.4.14",
+    "@types/yauzl": "3.4.0",
     "typescript": "5.9.3"
   },
   "dependencies": {
-    "jsonc-parser": "3.3.1"
+    "@vscode/vsce": "4.1.1",
+    "jsonc-parser": "3.3.1",
+    "xml2js": "0.6.2",
+    "yauzl": "3.4.0"
+  },
+  "overrides": {
+    "minimatch": "11.0.23"
   }
 }

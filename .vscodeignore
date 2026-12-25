@@ -3,6 +3,11 @@
 !README.md
 !LICENSE
 !out/*.js
-!node_modules/jsonc-parser/package.json
-!node_modules/jsonc-parser/LICENSE.md
-!node_modules/jsonc-parser/lib/umd/**/*.js
+!node_modules/**/*.js
+!node_modules/**/*.mjs
+!node_modules/**/*.cjs
+!node_modules/**/*.json
+!node_modules/**/LICENSE*
+!node_modules/**/license*
+!node_modules/**/NOTICE*
+!node_modules/@vscode/vsce/vsce

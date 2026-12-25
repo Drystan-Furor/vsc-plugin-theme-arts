@@ -173,6 +173,12 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
     }
 
     window.addEventListener('message', ({ data }) => {
+        if (data.kind === 'packageCheck') {
+            const clean = !!session && !dirty && !saving && !failed && !pending &&
+                !['scope', 'selector'].some(id => document.querySelector<HTMLInputElement>('#' + id)!.value);
+            host.postMessage({ kind: 'packageCheck', session, nonce: data.nonce, id: revision, clean });
+            return;
+        }
         const reloaded = session && data.previousSession === session;
         if (session && session !== data.session && !reloaded) return;
         if (!session || reloaded) {

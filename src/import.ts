@@ -44,6 +44,10 @@ function parse(text: string): unknown {
 
 export async function readImport(path: string) {
     const bytes = await readJsonBytes(path);
+    return parseTheme(bytes);
+}
+
+export function parseTheme(bytes: Buffer) {
     const data = parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
     object(data, 'Theme');
     if ('include' in data) throw new Error('External include references are unsupported. Select standalone JSON.');

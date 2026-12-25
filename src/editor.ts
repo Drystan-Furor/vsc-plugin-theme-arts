@@ -1,10 +1,10 @@
 import { changeSemantic, selectorOf, selectorPattern } from './semanticRules';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import * as vscode from 'vscode';
 import { compare, keepBoth } from './conflict';
-import { Conflict, filename } from './library';
+import { Conflict, filename, readBytes } from './library';
 import { acquire } from './writer';
 import { memoryWarning, Recovery } from './recovery';
 import { areas, customId, overlays, validColorId } from './catalog';
@@ -159,9 +159,41 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
         send(kind, revision, undefined, previousSession, 'all');
     }
 
+    let check: { nonce: string; resolve: (clean: boolean) => void } | undefined;
+
+    async function snapshot() {
+        if (closed || !writer || failure || recovering || verified !== revision || check) {
+            throw new Error('Resolve pending edits or write access before packaging.');
+        }
+        const nonce = randomUUID();
+        const expected = base;
+        const clean = await new Promise<boolean>(resolve => {
+            const timer = setTimeout(() => finish(false), 5000);
+            function finish(result: boolean) {
+                clearTimeout(timer);
+                resolve(result);
+            }
+            check = { nonce, resolve: finish };
+            void panel.webview.postMessage({ kind: 'packageCheck', nonce, session, id: revision })
+                .then(sent => { if (!sent) finish(false); }, () => finish(false));
+        }).finally(() => check = undefined);
+        if (!clean) throw new Error('Finish or cancel pending edits before packaging.');
+        await writer.check();
+        const bytes = await readBytes(recovery.dir, file);
+        if (closed || failure || revision !== verified || base !== expected ||
+            createHash('sha256').update(bytes).digest('hex') !== expected) {
+            throw new Error('Theme changed. Reopen and review the saved version.');
+        }
+        return bytes;
+    }
+
     const listener = panel.webview.onDidReceiveMessage(message => {
         if (message?.kind === 'ready') return ready();
         if (message?.session !== session) return;
+        if (message.kind === 'packageCheck') {
+            if (check && message.nonce === check.nonce) check.resolve(message.clean === true && message.id === revision);
+            return;
+        }
         if ((!writer && message.kind === 'reload') ||
             (conflict && ['compare', 'reload', 'keepBoth'].includes(message.kind))) {
             const kind = message.kind;
@@ -220,15 +252,16 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
     });
     panel.onDidDispose(() => {
         closed = true;
+        check?.resolve(false);
         listener.dispose();
     });
     panel.webview.html = render(theme.name, theme.type);
-    return async () => {
+    return Object.assign(async () => {
         await tail;
         if (writer && !failure && verified === revision && (history.canUndo || history.canRedo)) {
             histories.set(file, { base, history });
         }
-    };
+    }, { snapshot });
 }
 
 function render(name: string, type: string) {
