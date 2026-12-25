@@ -56,6 +56,7 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
     }
 
     function refreshField() {
+        document.getElementById('origin')!.textContent = committed ? 'Overridden' : 'Inherited';
         reset.disabled = failed || !committed;
         summary.textContent = input.value || 'Inherited';
     }
@@ -138,7 +139,7 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
             revision = data.id;
             sample.load(data.colors ?? { 'editor.background': data.value }, data.target ?? 'editor.background');
             input.disabled = false;
-            input.focus();
+            document.getElementById('search')!.focus();
         }
         if (data.recent && data.id === revision) mix.swatches(data.recent);
         if (['exported', 'exportFailed', 'actionFailed', 'copied'].includes(data.kind)) {

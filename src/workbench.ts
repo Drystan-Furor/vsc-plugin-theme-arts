@@ -43,7 +43,6 @@ const palette = {
 };
 
 export const targets = Object.keys(palette);
-export const overlays = ['diffEditor.insertedTextBackground', 'diffEditor.removedTextBackground'];
 
 export function workbench(dark: boolean) {
     const defaults = Object.fromEntries(Object.entries(palette).map(([id, pair]) => [id, pair[dark ? 0 : 1]]));
@@ -58,7 +57,7 @@ export function workbench(dark: boolean) {
             <option>Search</option><option>Diff</option><option>Notification</option>
         </select>
     </div>
-    <div id="frame" data-base="${dark ? 'dark' : 'light'}" data-overlays="${overlays.join(' ')}" data-defaults='${JSON.stringify(defaults)}'>
+    <div id="frame" data-base="${dark ? 'dark' : 'light'}" data-defaults='${JSON.stringify(defaults)}'>
         <button class="title" data-bg="titleBar.activeBackground" data-fg="titleBar.activeForeground">←　→　　 palette.ts — studio</button>
         <div class="rail">
             <button data-fg="activityBar.foreground" aria-label="Files">${icon('M8 3h8l4 4v11H8z M15 3v5h5 M4 7v15h12')}</button>

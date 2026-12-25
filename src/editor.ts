@@ -6,7 +6,8 @@ import { compare, keepBoth } from './conflict';
 import { Conflict, filename } from './library';
 import { acquire } from './writer';
 import { memoryWarning, Recovery } from './recovery';
-import { overlays, targets, workbench } from './workbench';
+import { areas, customId, overlays, validColorId } from './catalog';
+import { workbench } from './workbench';
 import { styles } from './styles';
 
 function hexColor(value: unknown) {
@@ -41,12 +42,14 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
         return state?.get<string[]>('recentColors', []) ?? [];
     }
 
-    function send(kind: string, id: number, detail?: string, previousSession?: string) {
+    function send(kind: string, id: number, detail?: string, previousSession?: string, snapshot = false) {
         if (!closed) void panel.webview.postMessage({
             kind, session, previousSession, id, failure, detail, disk: recovering ? initial.disk : undefined,
             recent: kind === 'accepted' ? undefined : recent(),
             target, value: theme.colors?.[target] ?? '',
-            colors: Object.fromEntries(targets.map(key => [key, theme.colors?.[key]]))
+            colors: snapshot
+                ? Object.fromEntries(Object.entries(theme.colors ?? {}).filter(([key]) => validColorId(key)))
+                : undefined
         });
     }
 
@@ -136,7 +139,7 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
     function ready(previousSession?: string) {
         const kind = !writer ? 'readonly' : conflict ? 'conflict' : recovering ? 'draft'
             : failure ? 'failed' : verified === revision ? 'saved' : 'accepted';
-        send(kind, revision, undefined, previousSession);
+        send(kind, revision, undefined, previousSession, true);
     }
 
     const listener = panel.webview.onDidReceiveMessage(message => {
@@ -168,7 +171,7 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
         const key = message.target ?? 'editor.background';
         const value = hexColor(message.value);
         const reset = message.value === null;
-        if (!targets.includes(key) || (!reset && (!value || (overlays.includes(key) && value.length !== 9)))) {
+        if (!validColorId(key) || (!reset && (!value || (overlays.includes(key) && value.length !== 9)))) {
             return send('rejected', revision);
         }
         if (id !== revision + 1 || base !== revision) return send('rejected', revision);
@@ -192,7 +195,7 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
 
 function render(name: string, type: string) {
     const nonce = randomUUID();
-    const script = ['inspector.js', 'mixer.js', 'webview.js'].map(file => readFileSync(join(__dirname, file), 'utf8')).join('\n');
+    const script = ['search.js', 'inspector.js', 'mixer.js', 'webview.js'].map(file => readFileSync(join(__dirname, file), 'utf8')).join('\n');
     function channel(id: string, label: string, max: number) {
         return `<div class="channel">
             <label for="${id}">${label}</label>
@@ -214,11 +217,19 @@ ${styles}
 <header><h1>${name}</h1><span>${dark ? 'Dark' : 'Light'}</span><output aria-live="polite" tabindex="0">Loading…</output></header>
 <main>
 <aside aria-label="Color inspector">
-<label for="search">Find a preview color</label>
-<input id="search" type="search" placeholder="Search by name or ID" autocomplete="off">
-<div id="matches"></div>
+<div id="catalog" data-areas='${JSON.stringify(areas)}' data-custom="${customId.source}" data-overlays="${overlays.join(' ')}">
+    <label for="search">Workbench colors</label>
+    <input id="search" type="search" placeholder="Search by name or ID" autocomplete="off" aria-controls="matches">
+    <div class="filters">
+        <select id="area" aria-label="Color area"></select>
+        <label><input id="changed" type="checkbox"> Changed only</label>
+    </div>
+    <div id="matches"></div>
+</div>
 <h2 id="label">Editor background</h2>
+<div id="origin"></div>
 <div id="roles" aria-label="Color roles"></div>
+<p id="noSample" hidden>No sample for this setting</p>
 <div class="modes" role="group" aria-label="Color format">
     <button id="hexMode" aria-pressed="true">HEX</button>
     <button id="rgbMode" aria-pressed="false">RGB</button>

@@ -1,11 +1,10 @@
 function inspector(select: (id: string) => boolean) {
     const frame = document.getElementById('frame')!;
-    const defaults: Record<string, string> = JSON.parse(frame.dataset.defaults!);
-    const overlays = frame.dataset.overlays!.split(' ');
-    const colors: Record<string, string> = {};
+    const defaults: Record<string, string> = Object.assign(Object.create(null), JSON.parse(frame.dataset.defaults!));
+    const colors: Record<string, string> = Object.create(null);
     const roles = document.getElementById('roles')!;
-    const search = document.querySelector<HTMLInputElement>('#search')!;
-    const matches = document.getElementById('matches')!;
+    const locateButton = document.getElementById('locate')!;
+    const noSample = document.getElementById('noSample')!;
     const scene = document.querySelector<HTMLSelectElement>('#scene')!;
     const preview = document.getElementById('preview')!;
     const toggle = document.getElementById('toggle')!;
@@ -21,14 +20,19 @@ function inspector(select: (id: string) => boolean) {
         'statusBar.background': 'Normal', input: 'Search', button: 'Search', notifications: 'Notification', diffEditor: 'Diff'
     };
     let current = 'editor.background';
-    let selected: HTMLElement;
+    let selected: HTMLElement | undefined;
     const ids = (node: HTMLElement) => [node.dataset.bg, node.dataset.fg].filter((id): id is string => !!id);
     const label = (id: string) => {
-        const words = id.replace('.', ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+        const words = id.replace(/\./g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
         const natural = words.replace(/^tab (active|inactive) /, '$1 tab ');
-        return natural[0].toUpperCase() + natural.slice(1);
+        return (natural[0].toUpperCase() + natural.slice(1)).replace(/\bansi\b/g, 'ANSI');
     };
     const value = (id: string) => colors[id] || defaults[id];
+
+    const catalog = colorSearch(label, choose, key => {
+        frame.querySelector('.candidate')?.classList.remove('candidate');
+        regions.find(node => ids(node).includes(key))?.classList.add('candidate');
+    }, key => !!colors[key]);
 
     function paint() {
         for (const node of regions) {
@@ -42,7 +46,7 @@ function inspector(select: (id: string) => boolean) {
         frame.style.setProperty('--rail', value('activityBar.background'));
         frame.style.setProperty('--tree', value('sideBar.background'));
         frame.style.setProperty('--terminal', value('terminal.background'));
-        document.getElementById('chip')!.style.backgroundColor = value(current);
+        document.getElementById('chip')!.style.backgroundColor = value(current) || 'transparent';
     }
 
     function state() {
@@ -61,6 +65,7 @@ function inspector(select: (id: string) => boolean) {
     }
 
     function locate() {
+        if (!selected) return;
         collapse(false);
         selected.focus();
         caption.textContent = label(current);
@@ -70,24 +75,25 @@ function inspector(select: (id: string) => boolean) {
         if (!select(id)) return;
         current = id;
         const mode = scenes[id] || scenes[id.split('.')[0]];
-        if (mode && !origin) scene.value = mode;
+        if (mode && !origin && id in defaults) scene.value = mode;
         state();
         frame.querySelector('.candidate')?.classList.remove('candidate');
         selected?.classList.remove('selected');
-        selected = origin ?? regions.find(node => ids(node).includes(id))!;
-        selected.classList.add('selected');
+        selected = origin ?? regions.find(node => ids(node).includes(id));
+        selected?.classList.add('selected');
+        noSample.hidden = !!selected;
+        locateButton.hidden = !selected;
         caption.textContent = label(id);
         document.getElementById('label')!.textContent = label(id);
         roles.replaceChildren();
-        for (const key of ids(selected)) {
+        for (const key of selected ? ids(selected) : [id]) {
             const button = document.createElement('button');
             button.textContent = key;
             button.setAttribute('aria-pressed', String(key === id));
             button.onclick = () => choose(key, selected);
             roles.append(button);
         }
-        search.value = '';
-        matches.replaceChildren();
+        catalog.selected(id);
         if (focus) roles.querySelector<HTMLButtonElement>('[aria-pressed=true]')!.focus();
     }
 
@@ -119,36 +125,14 @@ function inspector(select: (id: string) => boolean) {
     }
     scene.onchange = () => {
         state();
-        if (selected === status || selected.closest('[hidden]')) {
+        if (selected === status || selected?.closest('[hidden]')) {
             choose(status.dataset.bg!, status, false);
         }
     };
     toggle.onclick = () => collapse(!preview.hidden);
     matchMedia('(max-width:880px)').onchange = () => collapse(false);
-    document.getElementById('locate')!.onclick = locate;
+    locateButton.onclick = locate;
     roles.onkeydown = event => { if (event.key === 'Escape') locate(); };
-    search.oninput = () => {
-        matches.replaceChildren();
-        const query = search.value.trim().toLowerCase();
-        if (!query) return;
-        for (const key of Object.keys(defaults)) {
-            if (!(key + ' ' + label(key)).toLowerCase().includes(query)) continue;
-            const button = document.createElement('button');
-            button.textContent = key;
-            button.onfocus = () => {
-                const region = regions.find(node => ids(node).includes(key));
-                region?.classList.add('candidate');
-                button.onblur = () => region?.classList.remove('candidate');
-            };
-            button.onclick = () => choose(key);
-            matches.append(button);
-        }
-        if (!matches.childElementCount) matches.textContent = 'No matching sample';
-    };
-    search.onkeydown = event => {
-        if (event.key === 'Enter') matches.querySelector('button')?.click();
-    };
-
     const split = document.getElementById('split')!;
     const main = split.parentElement!;
     function resize(width: number) {
@@ -173,15 +157,17 @@ function inspector(select: (id: string) => boolean) {
     };
     return {
         load(values: Record<string, string>, target: string) {
-            for (const key of Object.keys(defaults)) colors[key] = values[key] || '';
+            for (const key of Object.keys(colors)) delete colors[key];
+            Object.assign(colors, values);
+            catalog.load(Object.keys(values));
             choose(target, undefined, false);
         },
         preview(id: string, color: string) {
             colors[id] = color;
             paint();
         },
-        overlay(id: string) { return overlays.includes(id); },
-        fallback(id: string) { return defaults[id]; },
+        overlay(id: string) { return catalog.overlay(id); },
+        fallback(id: string) { return defaults[id] || '#000000'; },
         get(id: string) { return colors[id]; }
     };
 }

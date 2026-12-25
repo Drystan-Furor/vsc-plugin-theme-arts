@@ -25,7 +25,20 @@ button:hover,.tools select:hover { border-color:var(--accent) }
 :focus-visible,#roles button:focus { outline:2px solid var(--accent); outline-offset:2px }
 label { display:block; font-weight:550; margin-bottom:6px }
 input { width:100%; min-width:0; color:var(--vscode-input-foreground,inherit) }
-#matches { max-height:190px; overflow:auto }
+.filters { display:flex; gap:9px; align-items:center; margin:9px 0; flex-wrap:wrap }
+.filters label { display:flex; align-items:center; font-size:12px; margin:0; gap:5px; font-weight:400 }
+#changed { margin:0; width:auto; accent-color:var(--accent) }
+#area { min-width:90px; flex:1; font-size:12px; padding:5px }
+#area option { color:var(--vscode-dropdown-foreground,inherit); background:var(--vscode-dropdown-background,#30343b) }
+#origin,#noSample { font-size:12px; margin:4px 0 8px; color:var(--vscode-descriptionForeground,inherit) }
+#noSample { margin-top:-12px }
+#matches { max-height:230px; overflow:auto; scrollbar-width:thin; overscroll-behavior:contain }
+#matches h3 { font-size:12px; margin:8px 0 4px; font-weight:600 }
+#matches button[data-id] { display:grid; grid-template-columns:1fr auto; gap:2px 6px; font:inherit;
+    border-radius:0; background:transparent; border-width:0 0 1px; align-items:baseline; padding:7px 4px }
+#matches button[data-id]:is(:hover,:focus-visible) { background:var(--vscode-list-hoverBackground,#85858522); outline-offset:-2px }
+#matches small { grid-column:1 / -1; font:11px/1.5 var(--mono); color:var(--vscode-descriptionForeground,inherit) }
+#matches span:nth-child(2) { font-size:11px; color:var(--vscode-descriptionForeground,inherit) }
 #matches button,#roles button { display:block; width:100%; text-align:left; font:12px/1.6 var(--mono); overflow-wrap:anywhere }
 #roles { margin:0 0 20px }
 #roles button { margin-bottom:5px; user-select:text }

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import { targets } from './workbench';
+import { validColorId } from './catalog';
 import { Conflict, filename, persist, read, readBase, serialize, stage, Theme, validate } from './library';
 
 function fingerprint(bytes: Buffer) {
@@ -34,7 +34,7 @@ export class Recovery {
             const draft: Draft = JSON.parse(await fs.readFile(path, 'utf8'));
             validate(draft.theme, file);
             draft.target ??= 'editor.background';
-            if (!targets.includes(draft.target)) throw new Error('Invalid recovery target.');
+            if (!validColorId(draft.target)) throw new Error('Invalid recovery target.');
             if (draft.candidate !== fingerprint(serialize(draft.theme)) || !Number.isSafeInteger(draft.revision)) {
                 throw new Error('Invalid recovery snapshot.');
             }
