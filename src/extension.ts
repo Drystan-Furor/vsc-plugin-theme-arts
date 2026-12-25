@@ -3,18 +3,48 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
 import { create, filename, list, Theme } from './library';
+import { readImport } from './import';
 import { Recovery } from './recovery';
 import { acquire } from './writer';
 
 const { window } = vscode;
 
-async function newTheme(dir: string) {
-    const mode = await window.showInformationMessage('Choose a starting theme', { modal: true }, 'Light', 'Dark');
-    if (!mode) return;
+async function importTheme(dir: string) {
+    const files = await window.showOpenDialog({
+        title: 'Import Theme', canSelectMany: false, filters: { 'Theme JSON': ['json'] },
+        defaultUri: vscode.Uri.file(homedir())
+    });
+    if (!files?.length) return;
+    if (files[0].scheme !== 'file') throw new Error('Select a local JSON file.');
+    const source = await readImport(files[0].fsPath);
+    const theme = await newTheme(dir, source);
+    if (theme && (source.tokenColors || source.semanticTokenColors ||
+        Object.keys(source.colors ?? {}).some(id => id !== 'editor.background'))) {
+        void window.showWarningMessage('Only editor.background is previewed. Other color IDs and token styles are preserved. VS Code may ignore unknown IDs or unsupported styles.');
+    }
+    return theme;
+}
+
+async function newTheme(dir: string, source?: Partial<Theme>) {
+    let type = source?.type;
+    if (!type) {
+        const mode = await window.showInformationMessage('Choose a starting theme', { modal: true }, 'Light', 'Dark');
+        if (!mode) return;
+        type = mode === 'Dark' ? 'dark' : 'light';
+    }
     let prompt = 'Enter a theme name';
+    let name = source?.name;
+    if (name) {
+        try {
+            filename(name);
+        } catch (error) {
+            prompt = String(error);
+            name = undefined;
+        }
+    }
     while (true) {
-        const name = await window.showInputBox({
-            title: 'New Theme',
+        name = name || await window.showInputBox({
+            title: source ? 'Import Theme' : 'New Theme',
             prompt,
             validateInput(value) {
                 try {
@@ -26,10 +56,11 @@ async function newTheme(dir: string) {
         });
         if (name === undefined) return;
         try {
-            return await create(dir, name, mode === 'Dark' ? 'dark' : 'light');
+            return await create(dir, name, type, source);
         } catch (error) {
             if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
             prompt = filename(name) + ' already exists. Choose another name.';
+            name = undefined;
         }
     }
 }
@@ -109,5 +140,6 @@ export function activate(context: vscode.ExtensionContext) {
     }
 
     register('themeArts.newTheme', newTheme);
+    register('themeArts.importTheme', importTheme);
     register('themeArts.openTheme', dir => openTheme(dir, recovery));
 }

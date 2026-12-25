@@ -5,9 +5,9 @@ import { join } from 'node:path';
 export interface Theme {
     name: string;
     type: 'light' | 'dark';
-    colors: Record<string, string>;
-    tokenColors: unknown[];
-    semanticTokenColors: Record<string, unknown>;
+    colors?: Record<string, string>;
+    tokenColors?: unknown[];
+    semanticTokenColors?: Record<string, unknown>;
 }
 
 export function filename(name: string) {
@@ -30,7 +30,10 @@ async function checkLibrary(dir: string) {
 
 export async function readBytes(dir: string, file: string) {
     await checkLibrary(dir);
-    const path = join(dir, file);
+    return readJsonBytes(join(dir, file));
+}
+
+export async function readJsonBytes(path: string) {
     const stat = await fs.lstat(path);
     if (!stat.isFile() || stat.size > 4 * 1024 * 1024) {
         throw new Error('Expected a regular theme file up to 4 MiB.');
@@ -59,9 +62,9 @@ export async function read(dir: string, file: string) {
 
 export function validate(theme: Theme, file: string) {
     if (filename(theme.name) !== file || !['light', 'dark'].includes(theme.type)
-        || !theme.colors || typeof theme.colors !== 'object' || Array.isArray(theme.colors)
-        || !Object.values(theme.colors).every(value => typeof value === 'string')
-        || !Array.isArray(theme.tokenColors) || 'include' in theme) {
+        || ('colors' in theme && (!theme.colors || typeof theme.colors !== 'object' || Array.isArray(theme.colors)
+            || !Object.values(theme.colors).every(value => typeof value === 'string')))
+        || ('tokenColors' in theme && !Array.isArray(theme.tokenColors)) || 'include' in theme) {
         throw new Error('Invalid managed theme.');
     }
 }
@@ -81,11 +84,12 @@ export async function list(dir: string): Promise<Theme[]> {
     return themes;
 }
 
-export async function create(dir: string, name: string, type: Theme['type']) {
+export async function create(dir: string, name: string, type: Theme['type'],
+    source: Partial<Theme> = { colors: {}, tokenColors: [], semanticTokenColors: {} }) {
     const file = filename(name);
     await fs.mkdir(dir, { recursive: true });
     await checkLibrary(dir);
-    const theme: Theme = { name: name.trim().normalize(), type, colors: {}, tokenColors: [], semanticTokenColors: {} };
+    const theme: Theme = { ...source, name: name.trim().normalize(), type };
     return (await persist(dir, file, theme)).theme;
 }
 

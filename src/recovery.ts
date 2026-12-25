@@ -79,7 +79,7 @@ export class Recovery {
         const base = fingerprint(disk.bytes);
         if (draft && draft.candidate === base) await this.clear(file);
         else if (draft) {
-            return { ...draft, memoryOnly, disk: disk.theme.colors['editor.background'] ?? 'Inherited', conflict: draft.base !== base };
+            return { ...draft, memoryOnly, disk: disk.theme.colors?.['editor.background'] ?? 'Inherited', conflict: draft.base !== base };
         }
         return { theme: disk.theme, base, revision: 0, disk: undefined, conflict: false, memoryOnly: false };
     }

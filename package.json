@@ -26,6 +26,11 @@
         "command": "themeArts.openTheme",
         "category": "Theme Arts",
         "title": "Open Theme"
+      },
+      {
+        "command": "themeArts.importTheme",
+        "category": "Theme Arts",
+        "title": "Import Theme"
       }
     ]
   },
@@ -37,5 +42,8 @@
     "@types/node": "16.18.126",
     "@types/vscode": "1.74.0",
     "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "jsonc-parser": "3.3.1"
   }
 }

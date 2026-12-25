@@ -37,7 +37,7 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
     function send(kind: string, id: number, detail?: string, previousSession?: string) {
         if (!closed) void panel.webview.postMessage({
             kind, session, previousSession, id, failure, detail, disk: recovering ? initial.disk : undefined,
-            value: theme.colors['editor.background'] ?? ''
+            value: theme.colors?.['editor.background'] ?? ''
         });
     }
 
