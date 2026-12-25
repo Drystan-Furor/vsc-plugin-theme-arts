@@ -62,7 +62,13 @@ cat "$HOME/theme-arts/night-shift.json"
 - **Syntax** — Select a TextMate rule or enter a scope such as `comment` and choose **Add rule**. Set foreground and font styles. **Plain** explicitly clears styling. **Inherit style** removes that override. In the code preview, use the left and right arrows to explore tokens and Return to inspect one.
 - **Semantic** — Set semantic highlighting to **On**, **Off** or **Inherit**. Add a selector such as `variable.readonly:typescript`. Choose an opaque foreground and set each style to **On**, **Off** or **Inherit**. The preview uses sample tokens. For real code, run **Developer: Inspect Editor Tokens and Scopes** with the cursor on a token.
 
-## Try your design as a real VS Code theme
+## Apply for this session
+
+Click **Apply to VS Code** at the bottom right of the theme tab. Theme Arts checks the saved revision and applies its workbench colors, syntax rules and semantic styles. Further edits stay in the miniature preview until you click again.
+
+VS Code stores the temporary selection and overrides in your profile under **Theme Arts Dark** or **Theme Arts Light**. Windows sharing that profile can see the change and Settings Sync may copy it. Closing the tab keeps the design active. Closing or reloading the window restores your previous settings, preserving a different theme you selected manually. If shutdown interrupts cleanup, Theme Arts retries on startup. Keep the extension enabled until cleanup finishes.
+
+## Install your design as a standalone VS Code theme
 
 The editor VSIX installs the design tool. **Package Theme** creates a second, independent VSIX for the colors you designed. Packaging uses VS Code's built-in Node runtime and requires Node 22 or newer in VS Code.
 

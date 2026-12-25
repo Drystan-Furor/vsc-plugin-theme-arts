@@ -24,7 +24,7 @@ type Writer = Awaited<ReturnType<typeof acquire>>;
 
 export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: Awaited<ReturnType<Recovery['open']>>,
     writer: Writer, claim: () => Promise<Writer>, state: vscode.Memento,
-    histories: Map<string, { base: string; history: ColorHistory }>) {
+    histories: Map<string, { base: string; history: ColorHistory }>, apply: (bytes: Buffer) => Promise<void>) {
     let session = randomUUID();
     let closed = false;
     let { theme, base, revision } = initial;
@@ -163,7 +163,7 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
 
     async function snapshot() {
         if (closed || !writer || failure || recovering || verified !== revision || check) {
-            throw new Error('Resolve pending edits or write access before packaging.');
+            throw new Error('Resolve pending edits or write access before packaging or applying.');
         }
         const nonce = randomUUID();
         const expected = base;
@@ -177,7 +177,7 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
             void panel.webview.postMessage({ kind: 'packageCheck', nonce, session, id: revision })
                 .then(sent => { if (!sent) finish(false); }, () => finish(false));
         }).finally(() => check = undefined);
-        if (!clean) throw new Error('Finish or cancel pending edits before packaging.');
+        if (!clean) throw new Error('Finish or cancel pending edits before packaging or applying.');
         await writer.check();
         const bytes = await readBytes(recovery.dir, file);
         if (closed || failure || revision !== verified || base !== expected ||
@@ -193,6 +193,14 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
         if (message.kind === 'packageCheck') {
             if (check && message.nonce === check.nonce) check.resolve(message.clean === true && message.id === revision);
             return;
+        }
+        if (message.kind === 'apply' && message.id === revision) {
+            const requested = revision;
+            return tail.then(async () => {
+                if (requested !== revision || message.session !== session) throw new Error('Theme changed. Apply again.');
+                await apply(await snapshot());
+                send('applyResult', requested, 'Applied for this session');
+            }).catch(error => send('applyResult', requested, String(error)));
         }
         if ((!writer && message.kind === 'reload') ||
             (conflict && ['compare', 'reload', 'keepBoth'].includes(message.kind))) {
@@ -246,9 +254,9 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
             ({ theme, target } = change);
         }
         revision = id;
-        const snapshot = selectorOf(target) !== undefined ? 'semantic' : ruleIndex(target) >= 0 ? 'rules' : undefined;
-        send('accepted', id, undefined, undefined, colorEdit ? undefined : snapshot);
-        return enqueue(!snapshot || colorEdit);
+        const payload = selectorOf(target) !== undefined ? 'semantic' : ruleIndex(target) >= 0 ? 'rules' : undefined;
+        send('accepted', id, undefined, undefined, colorEdit ? undefined : payload);
+        return enqueue(!payload || colorEdit);
     });
     panel.onDidDispose(() => {
         closed = true;
@@ -405,6 +413,8 @@ ${styles}
 ${workbench(dark)}
 </article>
 </main>
+<footer><span id="applyStatus" role="status"></span>
+<button id="apply" disabled title="Apply for this session only">Apply to VS Code</button></footer>
 <script nonce="${nonce}">${script}</script>
 </body></html>`;
 }

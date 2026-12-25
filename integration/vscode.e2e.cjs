@@ -14,15 +14,9 @@ exports.run = async () => {
     const config = workspace.getConfiguration('workbench');
     const prior = config.inspect('colorTheme').globalValue;
     const settings = path.join(dir, 'profile', 'User', 'settings.json');
-    for (const [type, expected] of [['dark', 'rgb(18, 52, 86)'], ['light', 'rgb(255, 238, 221)']]) {
-        const ext = extensions.getExtension('testauthor.test-' + type);
-        assert.equal(await fs.realpath(path.dirname(ext.extensionPath)), await fs.realpath(path.join(dir, 'themes')));
-        const label = ext.packageJSON.contributes.themes[0].label;
-        assert.equal(label, 'Arts ' + type);
+    async function checkBackground(expected) {
         const panel = window.createWebviewPanel('sample', 'Theme test', 1, { enableScripts: true, localResourceRoots: [] });
         try {
-            await config.update('colorTheme', label, true);
-            assert((await fs.readFile(settings, 'utf8')).includes(label));
             await new Promise((resolve, reject) => {
                 const timeout = setTimeout(() => reject(Error('Expected editor background ' + expected)), 10000);
                 panel.webview.onDidReceiveMessage(color => {
@@ -38,9 +32,58 @@ exports.run = async () => {
             });
         } finally {
             panel.dispose();
+        }
+    }
+    for (const [type, expected] of [['dark', 'rgb(18, 52, 86)'], ['light', 'rgb(255, 238, 221)']]) {
+        const ext = extensions.getExtension('testauthor.test-' + type);
+        assert.equal(await fs.realpath(path.dirname(ext.extensionPath)), await fs.realpath(path.join(dir, 'themes')));
+        const label = ext.packageJSON.contributes.themes[0].label;
+        assert.equal(label, 'Arts ' + type);
+        try {
+            await config.update('colorTheme', label, true);
+            assert((await fs.readFile(settings, 'utf8')).includes(label));
+            await checkBackground(expected);
+        } finally {
             await config.update('colorTheme', prior, true);
         }
         assert.equal(workspace.getConfiguration('workbench').inspect('colorTheme').globalValue, prior);
     }
+    // TA-17 uses the profile only for the lifetime of the editor session.
+    const { ThemeSession } = require('../out/themeSession');
+    const storage = path.join(dir, 'session');
+    const session = new ThemeSession(storage);
+    const colors = { 'statusBar.background': '#123abc' };
+    await config.update('colorCustomizations', colors, true);
+    const read = key => workspace.getConfiguration().inspect(key).globalValue;
+    const apply = (type, color) => session.apply(Buffer.from(JSON.stringify({
+        type, name: 'Session', colors: { 'editor.background': color },
+        tokenColors: [{ scope: 'comment', settings: { foreground: '#112233' } }],
+        semanticHighlighting: true, semanticTokenColors: { variable: '#abcdef' }
+    })));
+    await apply('dark', '#123456');
+    await checkBackground('rgb(18, 52, 86)');
+    const other = new ThemeSession(storage);
+    await other.restore();
+    await assert.rejects(other.apply(Buffer.from(JSON.stringify({ type: 'dark', name: 'Other' }))), /Another window/);
+    await apply('dark', '#345678');
+    await checkBackground('rgb(52, 86, 120)');
+    assert.equal(read('workbench.colorCustomizations')['[Theme Arts Dark]']['editor.background'], '#345678');
+    await apply('light', '#ffeedd');
+    await checkBackground('rgb(255, 238, 221)');
+    assert.equal(read('workbench.colorTheme'), 'Theme Arts Light');
+    assert.equal(read('editor.tokenColorCustomizations')['[Theme Arts Light]'].textMateRules[0].scope, 'comment');
+    assert.equal(read('editor.semanticTokenColorCustomizations')['[Theme Arts Light]'].rules.variable, '#abcdef');
+    // Simulate process loss after a write. Only the on-disk recovery record survives.
+    await session.lock.release();
+    await other.restore();
+    assert.equal(read('workbench.colorTheme'), prior);
+    assert.deepEqual(read('workbench.colorCustomizations'), colors);
+    assert.equal(read('editor.tokenColorCustomizations'), undefined);
+    assert.equal(read('editor.semanticTokenColorCustomizations'), undefined);
+    const fresh = new ThemeSession(storage);
+    await fresh.apply(Buffer.from(JSON.stringify({ type: 'dark', name: 'New' })));
+    await config.update('colorTheme', 'Arts light', true);
+    await fresh.restore();
+    assert.equal(read('workbench.colorTheme'), 'Arts light');
     await fs.writeFile(path.join(dir, 'verified.txt'), 'Light and dark applied and restored on VS Code ' + vscode.version);
 };

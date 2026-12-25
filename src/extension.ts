@@ -1,3 +1,4 @@
+import { ThemeSession } from './themeSession';
 import { publishTheme } from './publishCommand';
 import { useTheme } from './useTheme';
 import { packageTheme } from './packageCommand';
@@ -86,7 +87,10 @@ async function openTheme(dir: string, recovery: Recovery) {
 const pending = new Map<string, Promise<void>>();
 const panels = new Map<string, vscode.WebviewPanel>();
 
+let session: ThemeSession;
+
 export async function deactivate() {
+    await session.restore();
     await Promise.allSettled(pending.values());
     for (const panel of panels.values()) panel.dispose();
     await Promise.allSettled(pending.values());
@@ -97,6 +101,14 @@ export function activate(context: vscode.ExtensionContext) {
     const snapshots = new Map<vscode.WebviewPanel, () => Promise<Buffer>>();
     const histories = new Map<string, { base: string; history: ColorHistory }>();
     const recovery = new Recovery(dir, join(context.globalStorageUri.fsPath, 'drafts'));
+
+    session = new ThemeSession(context.globalStorageUri.fsPath);
+    const recovered = session.restore();
+    void recovered.catch(error => window.showErrorMessage('Theme Arts: ' + String(error)));
+    async function applyTheme(bytes: Buffer) {
+        await recovered;
+        await session.apply(bytes);
+    }
 
     async function show(file: string) {
         const existing = panels.get(file);
@@ -113,7 +125,7 @@ export function activate(context: vscode.ExtensionContext) {
             const panel = window.createWebviewPanel('themeArts.editor', initial.theme.name, vscode.ViewColumn.Active,
                 { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [] });
             const drain = attach(panel, recovery, initial, writer, async () => writer ??= await claim(),
-                context.globalState, histories);
+                context.globalState, histories, applyTheme);
             panels.set(file, panel);
             snapshots.set(panel, drain.snapshot);
             panel.onDidDispose(() => {

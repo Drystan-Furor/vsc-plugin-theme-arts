@@ -17,6 +17,9 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
     const summary = document.getElementById('summary')!;
     const undo = document.querySelector<HTMLButtonElement>('#undo')!;
     const redo = document.querySelector<HTMLButtonElement>('#redo')!;
+    const apply = document.querySelector<HTMLButtonElement>('#apply')!;
+    const applyStatus = document.getElementById('applyStatus')!;
+    let applying = false;
     let pending = false;
     let session = '';
     let revision = 0;
@@ -75,6 +78,23 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
         summary.textContent = input.value || 'Inherited';
     }
 
+    function unfinishedRule() {
+        return ['scope', 'selector'].some(id => document.querySelector<HTMLInputElement>('#' + id)!.value);
+    }
+
+    function updateApply() {
+        apply.disabled = !session || applying || failed || pending || (dirty && !input.validity.valid) || unfinishedRule();
+    }
+
+    apply.onclick = () => {
+        complete();
+        applying = true;
+        updateApply();
+        applyStatus.textContent = 'Applying…';
+        host.postMessage({ session, kind: 'apply', id: revision });
+    };
+    document.addEventListener('input', updateApply);
+
     function preview() {
         refreshField();
         const warning = numericError || colorWarning();
@@ -84,6 +104,8 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
         input.setAttribute('aria-invalid', String(!valid));
         error.textContent = warning || (valid ? '' : 'Enter # followed by 3, 4, 6 or 8 hex digits. Escape cancels.');
         sample.preview(target, valid ? input.value : committed);
+        updateApply();
+        if (!applying && (dirty || saving)) applyStatus.textContent = '';
         const next = dirty ? 'Editing' : saving ? 'Saving…' : 'Saved';
         if (status.value !== next) status.value = next;
     }
@@ -174,8 +196,7 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
 
     window.addEventListener('message', ({ data }) => {
         if (data.kind === 'packageCheck') {
-            const clean = !!session && !dirty && !saving && !failed && !pending &&
-                !['scope', 'selector'].some(id => document.querySelector<HTMLInputElement>('#' + id)!.value);
+            const clean = !!session && !dirty && !saving && !failed && !pending && !unfinishedRule();
             host.postMessage({ kind: 'packageCheck', session, nonce: data.nonce, id: revision, clean });
             return;
         }
@@ -192,6 +213,12 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
             input.disabled = false;
             const focus = semantic.isSemantic(target) ? 'semanticMode' : sample.syntax.isRule(target) ? 'syntaxMode' : 'search';
             document.getElementById(focus)!.focus();
+        }
+        if (data.kind === 'applyResult') {
+            applying = false;
+            applyStatus.textContent = data.id === revision && !dirty ? data.detail : '';
+            updateApply();
+            return;
         }
         if (data.recent && data.id === revision) mix.swatches(data.recent);
         if (['exported', 'exportFailed', 'actionFailed', 'copied'].includes(data.kind)) {
@@ -211,6 +238,7 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
                 input.value = committed = data.value;
             }
             failed = true;
+            updateApply();
             pending = false;
             undo.disabled = redo.disabled = true;
             reset.disabled = true;

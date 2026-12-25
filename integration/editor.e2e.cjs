@@ -38,7 +38,7 @@ async function library(t, type = 'dark', source) {
         writes.push(performance.now() - start);
         return result;
     };
-    async function open() {
+    async function open(apply) {
         const writer = await acquire(dir, file, async () => false);
         const page = await browser.newPage({ offline: true });
         page.setDefaultTimeout(5000);
@@ -56,7 +56,7 @@ async function library(t, type = 'dark', source) {
                 }, data)
             }
         };
-        const drain = attach(panel, recovery, await recovery.open(file), writer, async () => writer, undefined, new Map());
+        const drain = attach(panel, recovery, await recovery.open(file), writer, async () => writer, undefined, new Map(), apply);
         async function close() {
             if (page.isClosed()) return;
             await drain();
@@ -228,4 +228,34 @@ test('external changes survive a conflicting save and reopening the draft', asyn
     assert.match(comparison, /#456789/);
     assert.match(comparison, /#abcdef/);
     assert.deepEqual(await disk(), external);
+});
+
+test('TA-17 Apply uses only the saved revision and keeps later edits local', async t => {
+    const { open, file } = await library(t);
+    const applied = [];
+    const { page } = await open(bytes => applied.push(JSON.parse(bytes)));
+    const button = page.getByRole('button', { name: 'Apply to VS Code', exact: true });
+    assert.equal(await button.count(), 1);
+    await page.setViewportSize({ width: 320, height: 450 });
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const box = await button.boundingBox();
+    assert(box.x + box.width >= 295 && box.y + box.height >= 425 && box.y + box.height <= 450);
+    await page.fill('#hex', '#12');
+    assert(await button.isDisabled());
+    await page.fill('#hex', '#123456');
+    assert.equal(applied.length, 0);
+    await button.click();
+    await page.waitForFunction(() => document.querySelector('#applyStatus').textContent.includes('Applied'));
+    assert.equal(applied[0].colors['editor.background'], '#123456');
+    await page.fill('#hex', '#abcdef');
+    await page.press('#hex', 'Enter');
+    await page.waitForFunction(() => window.saved === 2);
+    assert.equal(applied.length, 1);
+    await button.click();
+    await page.waitForFunction(() => document.querySelector('#applyStatus').textContent.includes('Applied'));
+    assert.equal(applied[1].colors['editor.background'], '#abcdef');
+    await fs.writeFile(file, '{}');
+    await button.click();
+    await page.waitForFunction(() => document.querySelector('#applyStatus').textContent.includes('changed'));
+    assert.equal(applied.length, 2);
 });

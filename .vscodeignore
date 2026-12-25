@@ -3,6 +3,7 @@
 !README.md
 !LICENSE
 !out/*.js
+!themes/*.json
 !node_modules/**/*.js
 !node_modules/**/*.mjs
 !node_modules/**/*.cjs

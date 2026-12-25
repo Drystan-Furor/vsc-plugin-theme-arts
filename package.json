@@ -16,8 +16,13 @@
       "supported": true
     }
   },
+  "activationEvents": ["onStartupFinished"],
   "main": "./out/extension.js",
   "contributes": {
+    "themes": [
+      { "label": "Theme Arts Dark", "uiTheme": "vs-dark", "path": "./themes/dark.json" },
+      { "label": "Theme Arts Light", "uiTheme": "vs", "path": "./themes/light.json" }
+    ],
     "commands": [
       {
         "command": "themeArts.newTheme",

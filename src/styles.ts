@@ -1,12 +1,18 @@
 export const styles = `
 * { box-sizing:border-box }
 [hidden] { display:none !important }
-body { margin:0; padding:0 clamp(10px,2vw,32px) 20px; color:var(--vscode-foreground,#ced3dc);
+body { margin:0; padding:0 clamp(10px,2vw,32px) 76px; color:var(--vscode-foreground,#ced3dc);
     background:var(--vscode-editor-background,#181a1f); font:13px/1.5 var(--vscode-font-family,system-ui);
     --accent:var(--vscode-focusBorder,#62a8ed); --line:var(--vscode-contrastBorder,var(--vscode-panel-border,#85858555));
     --mono:var(--vscode-editor-font-family,monospace) }
 header,.tools,.field { display:flex; align-items:center; gap:12px }
-main * { scroll-margin-top:70px }
+main * { scroll-margin-top:70px; scroll-margin-bottom:70px }
+footer { position:fixed; bottom:0; right:0; left:0; z-index:6; display:flex; align-items:center;
+    justify-content:flex-end; gap:12px; padding:10px 14px; background:inherit; border-top:1px solid var(--line) }
+#applyStatus { overflow-wrap:anywhere; max-height:4.5em; overflow:auto }
+#apply { flex:none; background:var(--vscode-button-background,#005a9e); color:var(--vscode-button-foreground,white) }
+#apply:hover { background:var(--vscode-button-hoverBackground,#004578) }
+#apply:disabled { opacity:.6; cursor:default }
 header { position:sticky; top:0; background:inherit; z-index:5; border-bottom:1px solid var(--line); padding:14px 0; flex-wrap:wrap }
 h1,h2 { margin:0; font-size:18px; font-weight:550; overflow-wrap:anywhere }
 h1 { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:55% }
