@@ -1,3 +1,4 @@
+import { publishTheme } from './publishCommand';
 import { useTheme } from './useTheme';
 import { packageTheme } from './packageCommand';
 import { ColorHistory } from './history';
@@ -162,6 +163,7 @@ export function activate(context: vscode.ExtensionContext) {
 
     registerActive('themeArts.packageTheme', packageTheme);
     registerActive('themeArts.useTheme', useTheme);
+    registerActive('themeArts.publishTheme', publishTheme);
     register('themeArts.newTheme', newTheme);
     register('themeArts.importTheme', importTheme);
     register('themeArts.openTheme', dir => openTheme(dir, recovery));

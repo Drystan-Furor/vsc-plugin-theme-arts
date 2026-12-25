@@ -51,6 +51,16 @@ async function verify(archive: Buffer, files: Map<string, Buffer>, listing: List
     if (expected.size) throw invalid;
 }
 
+export async function packagingTool() {
+    const tool = join(__dirname, '..', 'node_modules', '@vscode', 'vsce');
+    const cli = join(tool, 'vsce');
+    if (Number(process.versions.node.split('.')[0]) < 22) throw new Error('Update VS Code to a release with Node 22 or newer.');
+    if (!(await fs.lstat(cli)).isFile() || JSON.parse(await fs.readFile(join(tool, 'package.json'), 'utf8')).version !== '4.1.1') {
+        throw new Error('Reinstall Theme Arts to restore vsce 4.1.1.');
+    }
+    return cli;
+}
+
 export async function build(bytes: Buffer, listing: Listing, license = 'All rights reserved.\n') {
     for (const field of Object.keys(fields) as (keyof Listing)[]) {
         const error = problem(field, listing[field]);
@@ -68,12 +78,7 @@ export async function build(bytes: Buffer, listing: Listing, license = 'All righ
         ['package.json', Buffer.from(JSON.stringify(manifest, null, 2) + '\n')],
         ['readme.md', Buffer.from(readme(theme, listing))], ['LICENSE.txt', Buffer.from(license)], [path, bytes]
     ]);
-    const tool = join(__dirname, '..', 'node_modules', '@vscode', 'vsce');
-    const cli = join(tool, 'vsce');
-    if (Number(process.versions.node.split('.')[0]) < 22) throw new Error('Update VS Code to a release with Node 22 or newer.');
-    if (!(await fs.lstat(cli)).isFile() || JSON.parse(await fs.readFile(join(tool, 'package.json'), 'utf8')).version !== '4.1.1') {
-        throw new Error('Reinstall Theme Arts to restore vsce 4.1.1.');
-    }
+    const cli = await packagingTool();
     const dir = await fs.mkdtemp(join(tmpdir(), 'theme-arts-'));
     try {
         const cwd = join(dir, 'listing');

@@ -41,6 +41,11 @@
         "command": "themeArts.useTheme",
         "category": "Theme Arts",
         "title": "Use Theme in VS Code"
+      },
+      {
+        "command": "themeArts.publishTheme",
+        "category": "Theme Arts",
+        "title": "Publish Theme"
       }
     ],
     "menus": {
@@ -54,13 +59,19 @@
           "command": "themeArts.useTheme",
           "when": "activeWebviewPanelId == themeArts.editor",
           "group": "themeArts"
+        },
+        {
+          "command": "themeArts.publishTheme",
+          "when": "activeWebviewPanelId == themeArts.editor",
+          "group": "themeArts"
         }
       ]
     }
   },
   "scripts": {
     "compile": "tsc",
-    "vscode:prepublish": "npm run compile"
+    "vscode:prepublish": "npm run compile",
+    "smoke:marketplace": "npm run compile && node --test integration/marketplace.it.cjs"
   },
   "devDependencies": {
     "@types/node": "16.18.126",
