@@ -1,0 +1,27 @@
+# Local design work and user-supplied reference files
+/backlog.md
+/docs/
+/concept-color-theme.json
+/theme-arts/
+/.local/
+
+# Tooling and private configuration
+.DS_Store
+.idea/
+.vscode/
+.env
+.env.*
+.npmrc
+*.log
+*.pem
+*.key
+
+# Extension builds, test hosts and packages
+node_modules/
+out/
+dist/
+coverage/
+.vscode-test/
+.vscode-test-web/
+*.tsbuildinfo
+*.vsix
