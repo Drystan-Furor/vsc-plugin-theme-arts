@@ -1,6 +1,6 @@
 # Theme Arts
 
-Design a color theme inside VS Code, save it locally and try it in a real editor window. **Marketplace publishing is disabled.** You can use every step below without a publisher account.
+Design a color theme inside VS Code, save it locally and try it in a real editor window. **Marketplace publishing is off by default.** Editing, packaging and local testing require no publisher account.
 
 ## Install on a Mac
 
@@ -21,7 +21,7 @@ code --install-extension ./theme-arts-local.vsix --force
 code --list-extensions --show-versions | grep -i '^theme-arts-local\.theme-arts@'
 ```
 
-Expect `theme-arts-local.theme-arts@0.0.1`. The `--force` flag allows reinstalling the same local version. These commands target the default VS Code profile. For a named profile, add `--profile "Profile Name"` to each `code` command, using an existing profile name.
+Expect `theme-arts-local.theme-arts@0.0.2`. The `--force` flag allows reinstalling the same local version. These commands target the default VS Code profile. For a named profile, add `--profile "Profile Name"` to each `code` command, using an existing profile name.
 
 If Terminal says **command not found: code**, run **Shell Command: Install 'code' command in PATH** from the Command Palette, then open a new Terminal. For a standard installation you can also run the following command.
 
@@ -121,9 +121,16 @@ For native checks, use Node 24, run `npm ci --ignore-scripts` and install the br
 
 CI runs both checks on Windows, macOS and Linux. The performance scenario measures the 95th percentile across 100 preview updates after warmup and 30 saves using 246 colors, 241 syntax rules and three semantic styles. The preview target is below 50 ms from input to the next animation frame with the expected color. Disk verification and the full save round trip are reported separately. Frame timing approximates paint latency. Automated accessibility scans still require manual screen reader and usability follow-up.
 
-## Offline publishing rehearsal
+## Marketplace publishing
 
-**Theme Arts: Publish Theme** checks the saved revision and package, then offers a local rehearsal with a simulated account. Review the files, digest and intended listing before choosing **Simulate Publish**. The result is stored locally. The command never signs in or sends the package to Marketplace.
+Press **⌘,** and search User Settings for `@id:themeArts.enableMarketplacePublishing`. The **Theme Arts: Enable Marketplace Publishing** checkbox applies to this machine. A workspace cannot enable it. Changes take effect the next time you run **Theme Arts: Publish Theme**.
+
+- **Off** (default) or in Restricted Mode — only **Review local rehearsal** is available. **Simulate Publish** uses a simulated account and stores the result locally.
+- **On** in a trusted window — **Open Marketplace Manager** is also available. Turning on the setting never starts an upload.
+
+For a real release, package the theme with your actual publisher ID and a new stable version. Open **Theme Arts: Publish Theme** and check the ID, version, path, archive contents and SHA-256 digest. Choose **Open Marketplace Manager** to open Microsoft's publisher portal. Theme Arts checks the file and saved revision again before opening the browser.
+
+Sign in to the correct publisher account in the browser. Choose a new Visual Studio Code extension or update the existing listing. Select the reviewed **theme** VSIX, never the local editor installer. Submit only when ready for public release. The extension cannot upload files directly or verify Marketplace acceptance. Uncheck the setting to return to rehearsal only. Turning off the setting does not cancel a submission in the browser.
 
 Run `npm run smoke:marketplace` explicitly for the separate integration checks. They build temporary VSIX files and simulate access, review, rejection and timeout recovery. No credentials are required. Live identity verification and a human release trial remain pending.
 

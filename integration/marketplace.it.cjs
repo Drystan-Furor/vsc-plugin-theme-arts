@@ -68,15 +68,27 @@ async function fixture(t) {
     return { archive, receipt, state, snapshot: async () => bytes };
 }
 
+test('Marketplace publishing requires a machine-level opt-in', () => {
+    const manifest = require('../package.json');
+    const toggle = manifest.contributes.configuration?.properties['themeArts.enableMarketplacePublishing'];
+    assert.equal(toggle?.default, false);
+    assert.equal(toggle.type, 'boolean');
+    assert.equal(toggle.scope, 'machine');
+});
+
 test('TA-15 native review explains offline lock and preserves local package on cancel', async t => {
     const { state, snapshot, archive, receipt } = await fixture(t);
     const Module = require('node:module');
     const original = Module._load;
     const dialogs = [];
     const answers = [];
+    const workspace = {
+        isTrusted: true,
+        getConfiguration: () => ({ inspect: () => ({ workspaceValue: true }) })
+    };
     const window = { showInformationMessage: (...args) => { dialogs.push(args); return answers.shift(); } };
     Module._load = function (id, ...args) {
-        return id === 'vscode' ? { window } : original.call(this, id, ...args);
+        return id === 'vscode' ? { window, workspace } : original.call(this, id, ...args);
     };
     let publishTheme;
     try {
@@ -191,4 +203,52 @@ test('TA-16 ambiguous response cannot be recorded as accepted', async t => {
     simulated.submit = async () => undefined;
     assert.match(await run(), /unknown/i);
     assert.equal(state.get('rehearsal.' + receipt.id + '.' + receipt.version).status, 'unknown');
+});
+
+test('Marketplace handoff requires trust, current user opt-in and explicit review', async t => {
+    const { state, snapshot, receipt } = await fixture(t);
+    const Module = require('node:module');
+    const original = Module._load;
+    const dialogs = [], answers = [], opened = [];
+    let enabled = true;
+    const workspace = {
+        isTrusted: true,
+        getConfiguration: () => ({ inspect: () => ({ globalValue: enabled }) })
+    };
+    const api = {
+        workspace, Uri: { parse: value => value }, env: { openExternal: uri => opened.push(uri) },
+        window: { showInformationMessage: (...args) => { dialogs.push(args); return answers.shift()?.(); } }
+    };
+    delete require.cache[require.resolve('../out/publishCommand')];
+    Module._load = function (id, ...args) {
+        return id === 'vscode' ? api : original.call(this, id, ...args);
+    };
+    let publishTheme;
+    try {
+        ({ publishTheme } = require('../out/publishCommand'));
+    } finally {
+        Module._load = original;
+    }
+    const run = () => publishTheme(snapshot, state);
+    const open = 'Open Marketplace Manager';
+    workspace.isTrusted = false;
+    await run();
+    assert(!dialogs.at(-1).includes(open));
+    workspace.isTrusted = true;
+    await run();
+    assert(dialogs.at(-1).includes(open));
+    const review = dialogs.at(-1)[1].detail;
+    for (const text of [receipt.id, receipt.version, receipt.digest, receipt.path, 'extension/readme.md']) {
+        assert(review.includes(text), text);
+    }
+    answers.push(() => { enabled = false; return open; });
+    await assert.rejects(run(), /disabled/i);
+    assert.deepEqual(opened, []);
+    enabled = true;
+    answers.push(() => open);
+    await run();
+    assert.deepEqual(opened, ['https://marketplace.visualstudio.com/manage']);
+    answers.push(async () => { await fs.appendFile(receipt.path, 'changed'); return open; });
+    await assert.rejects(run(), /changed/);
+    assert.equal(opened.length, 1);
 });

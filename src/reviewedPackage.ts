@@ -1,3 +1,4 @@
+import { fromBufferPromise } from 'yauzl';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import { Memento } from 'vscode';
@@ -16,6 +17,13 @@ export type Snapshot = () => Promise<Buffer>;
 
 export function digest(bytes: Buffer) {
     return createHash('sha256').update(bytes).digest('hex');
+}
+
+export async function packageFiles(archive: Buffer) {
+    const files = [];
+    const zip = await fromBufferPromise(archive, { strictFileNames: true });
+    for await (const entry of zip.eachEntry()) files.push(entry.fileName);
+    return files;
 }
 
 export async function reviewedPackage(snapshot: Snapshot, state: Memento) {

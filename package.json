@@ -3,7 +3,7 @@
   "publisher": "theme-arts-local",
   "description": "Design, preview and package VS Code color themes locally.",
   "displayName": "Theme Arts",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "license": "Apache-2.0",
   "engines": {
     "vscode": "^1.74.0"
@@ -68,6 +68,17 @@
           "group": "themeArts"
         }
       ]
+    },
+    "configuration": {
+      "title": "Theme Arts",
+      "properties": {
+        "themeArts.enableMarketplacePublishing": {
+          "type": "boolean",
+          "default": false,
+          "scope": "machine",
+          "description": "Allow Publish Theme to offer Marketplace publishing in trusted windows. Turning this on never uploads a file."
+        }
+      }
     }
   },
   "scripts": {

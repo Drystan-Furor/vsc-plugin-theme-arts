@@ -1,7 +1,6 @@
 import type { Memento } from 'vscode';
-import { fromBufferPromise } from 'yauzl';
 import { AccessCheck, publisherAccess } from './publisher';
-import { reviewedPackage } from './reviewedPackage';
+import { packageFiles, reviewedPackage } from './reviewedPackage';
 
 interface Simulation {
     access: AccessCheck;
@@ -25,9 +24,7 @@ export async function rehearse(pkg: Package, state: Memento, simulation: Simulat
     if (found === 'present' || previous?.status === 'accepted' || previous?.status === 'conflict') return conflict;
     if (found !== 'absent') return unknown;
 
-    const files = [];
-    const zip = await fromBufferPromise(await pkg.recheck(), { strictFileNames: true });
-    for await (const entry of zip.eachEntry()) files.push(entry.fileName);
+    const files = await packageFiles(await pkg.recheck());
     const detail = [
         ...(previous?.status === 'unknown' ? ['Previous result unknown. Version check found no listing. Review before retrying.'] : []),
         'Local simulation only. No Microsoft sign-in or Marketplace upload.',
