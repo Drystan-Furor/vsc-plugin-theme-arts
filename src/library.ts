@@ -28,14 +28,30 @@ async function checkLibrary(dir: string) {
     }
 }
 
-export async function read(dir: string, file: string) {
+export async function readBytes(dir: string, file: string) {
     await checkLibrary(dir);
     const path = join(dir, file);
     const stat = await fs.lstat(path);
     if (!stat.isFile() || stat.size > 4 * 1024 * 1024) {
         throw new Error('Expected a regular theme file up to 4 MiB.');
     }
-    const bytes = await fs.readFile(path);
+    return fs.readFile(path);
+}
+
+export class Conflict extends Error {}
+
+export async function readBase(dir: string, file: string) {
+    try {
+        return await read(dir, file);
+    } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code && code !== 'ENOENT' && code !== 'ERR_ENCODING_INVALID_ENCODED_DATA') throw error;
+        throw new Conflict('Original file is missing or invalid. ' + String(error));
+    }
+}
+
+export async function read(dir: string, file: string) {
+    const bytes = await readBytes(dir, file);
     const theme: Theme = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
     validate(theme, file);
     return { theme, bytes };
@@ -85,7 +101,7 @@ export async function persist(dir: string, file: string, theme: Theme, base?: Bu
     await stage(dir, bytes, async temp => {
         await checkLibrary(dir);
         if (base) {
-            if (!(await read(dir, file)).bytes.equals(base)) throw new Error('Theme changed on disk.');
+            if (!(await readBase(dir, file)).bytes.equals(base)) throw new Conflict('Theme changed on disk.');
             await fs.rename(temp, target);
         } else {
             // Linking publishes the complete file only if no target exists.

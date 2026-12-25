@@ -10,6 +10,10 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
     const retry = document.querySelector<HTMLButtonElement>('#retry')!;
     const result = document.getElementById('result')!;
     const hint = document.getElementById('hint')!;
+    const reload = document.getElementById('reload')!;
+    const keepBoth = document.getElementById('keepBoth')!;
+    const compare = document.getElementById('compare')!;
+    const exportButton = document.getElementById('export')!;
     let session = '';
     let revision = 0;
     let committed = '';
@@ -58,37 +62,57 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
         status.value = 'Saving…';
         host.postMessage({ session, kind: retry.dataset.action });
     });
-    document.getElementById('export')!.addEventListener('click', () => {
-        result.textContent = '';
-        host.postMessage({ session, kind: 'export' });
-    });
+    for (const button of [exportButton, reload, compare, keepBoth]) {
+        button.addEventListener('click', () => {
+            result.textContent = '';
+            host.postMessage({ session, kind: button.id });
+        });
+    }
 
     window.addEventListener('message', ({ data }) => {
-        if (session && session !== data.session) return;
-        if (!session) {
+        const reloaded = session && data.previousSession === session;
+        if (session && session !== data.session && !reloaded) return;
+        if (!session || reloaded) {
+            result.textContent = '';
+            failed = dirty = saving = false;
             session = data.session;
             revision = data.id;
             input.value = committed = data.value;
             input.disabled = false;
             input.focus();
         }
-        if (data.kind === 'exported' || data.kind === 'exportFailed') {
+        if (['exported', 'exportFailed', 'actionFailed', 'copied'].includes(data.kind)) {
+            if (data.kind === 'copied') {
+                status.value = 'Copy saved';
+                error.textContent = '';
+                keepBoth.hidden = compare.hidden = exportButton.hidden = true;
+            }
             result.textContent = data.detail;
             return;
         }
-        if (['failed', 'draft', 'conflict', 'rejected'].includes(data.kind)) {
+        if (['failed', 'draft', 'conflict', 'rejected', 'readonly'].includes(data.kind)) {
+            const readonly = data.kind === 'readonly';
+            const conflict = data.kind === 'conflict';
+            if (readonly || data.kind === 'draft') {
+                revision = data.id;
+                input.value = committed = data.value;
+            }
             failed = true;
             input.readOnly = true;
-            status.value = 'Not saved';
-            error.textContent = data.failure || 'Edit rejected. Copy your value before reopening.';
+            status.value = readonly ? 'Read-only' : 'Not saved';
+            error.textContent = readonly ? 'Another window may be editing this theme. Reload to check write access.'
+                : data.failure || 'Edit rejected. Copy your value before reopening.';
             hint.hidden = true;
             actions.hidden = data.kind === 'rejected';
-            retry.hidden = data.kind === 'conflict';
+            retry.hidden = readonly || conflict;
+            reload.hidden = !readonly && !conflict;
+            keepBoth.hidden = compare.hidden = !conflict;
+            exportButton.hidden = readonly;
             retry.disabled = false;
             retry.dataset.action = data.kind === 'draft' ? 'recover' : 'retry';
             retry.textContent = data.kind === 'draft' ? 'Recover' : 'Retry';
             document.getElementById('comparison')!.textContent =
-                (data.disk === undefined ? '' : 'On disk: ' + data.disk + ' · ') + 'Draft: ' + data.value;
+                readonly ? '' : (data.disk === undefined ? '' : 'On disk: ' + data.disk + ' · ') + 'Draft: ' + data.value;
             sample.style.backgroundColor = data.value;
             return;
         }

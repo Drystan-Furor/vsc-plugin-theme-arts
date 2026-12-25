@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import { filename, persist, read, serialize, stage, Theme, validate } from './library';
+import { Conflict, filename, persist, read, readBase, serialize, stage, Theme, validate } from './library';
 
 function fingerprint(bytes: Buffer) {
     return createHash('sha256').update(bytes).digest('hex');
@@ -19,7 +19,7 @@ interface Draft {
 export class Recovery {
     private readonly memory = new Map<string, Draft>();
 
-    constructor(private dir: string, private storage: string) {}
+    constructor(readonly dir: string, private storage: string) {}
 
     private async load(file: string) {
         const pending = this.memory.get(file);
@@ -61,13 +61,13 @@ export class Recovery {
         return themes;
     }
 
-    private async clear(file: string) {
+    async clear(file: string) {
         this.memory.delete(file);
         await fs.rm(join(this.storage, file), { force: true });
     }
 
-    async open(file: string) {
-        const draft = await this.load(file);
+    async open(file: string, readonly = false) {
+        const draft = readonly ? undefined : await this.load(file);
         const memoryOnly = this.memory.has(file);
         let disk;
         try {
@@ -106,10 +106,10 @@ export class Recovery {
     async save(theme: Theme, base: string, revision: number) {
         const file = filename(theme.name);
         const { candidate } = await this.snapshot(theme, base, revision);
-        const current = await read(this.dir, file);
+        const current = await readBase(this.dir, file);
         const actual = fingerprint(current.bytes);
         if (actual !== candidate) {
-            if (actual !== base) throw new Error('Conflict. Theme changed on disk.');
+            if (actual !== base) throw new Conflict('Theme changed on disk.');
             await persist(this.dir, file, theme, current.bytes);
         }
         await this.clear(file);

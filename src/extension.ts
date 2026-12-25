@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import * as vscode from 'vscode';
 import { create, filename, list, Theme } from './library';
 import { Recovery } from './recovery';
+import { acquire } from './writer';
 
 const { window } = vscode;
 
@@ -46,11 +47,46 @@ async function openTheme(dir: string, recovery: Recovery) {
     return (await window.showQuickPick(items, { title: 'Open Theme' }))?.theme;
 }
 
+const pending = new Map<string, Promise<void>>();
+const panels = new Map<string, vscode.WebviewPanel>();
+
+export async function deactivate() {
+    await Promise.allSettled(pending.values());
+    for (const panel of panels.values()) panel.dispose();
+    await Promise.allSettled(pending.values());
+}
+
 export function activate(context: vscode.ExtensionContext) {
     const dir = join(homedir(), 'theme-arts');
     const recovery = new Recovery(dir, join(context.globalStorageUri.fsPath, 'drafts'));
-    const pending = new Map<string, Promise<void>>();
-    const panels = new Map<string, vscode.WebviewPanel>();
+
+    async function show(file: string) {
+        const existing = panels.get(file);
+        if (existing) return existing.reveal();
+        const claim = () => acquire(dir, file, async () => {
+            const answer = await window.showWarningMessage(
+                'The previous writer for ' + file + ' stopped. Recover write access?',
+                { modal: true }, 'Recover');
+            return answer === 'Recover';
+        });
+        let writer = await claim();
+        try {
+            const initial = await recovery.open(file, !writer);
+            const panel = window.createWebviewPanel('themeArts.editor', initial.theme.name, vscode.ViewColumn.Active,
+                { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [] });
+            const drain = attach(panel, recovery, initial, writer, async () => writer ??= await claim());
+            panels.set(file, panel);
+            panel.onDidDispose(() => {
+                panels.delete(file);
+                const closing = drain().finally(() => writer?.release());
+                pending.set(file, closing);
+                void closing.finally(() => pending.delete(file)).catch(error => window.showErrorMessage(String(error)));
+            });
+        } catch (error) {
+            await writer?.release();
+            throw error;
+        }
+    }
 
     function register(id: string, choose: (dir: string) => Promise<Theme | undefined>) {
         context.subscriptions.push(vscode.commands.registerCommand(id, async () => {
@@ -58,19 +94,14 @@ export function activate(context: vscode.ExtensionContext) {
                 const selected = await choose(dir);
                 if (!selected) return;
                 const file = filename(selected.name);
-                await pending.get(file);
-                const initial = await recovery.open(file);
-                const { theme } = initial;
-                const existing = panels.get(file);
-                if (existing) return existing.reveal();
-                const panel = window.createWebviewPanel('themeArts.editor', theme.name, vscode.ViewColumn.Active,
-                    { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [] });
-                panels.set(file, panel);
-                const drain = attach(panel, recovery, initial);
-                panel.onDidDispose(() => {
-                    panels.delete(file);
-                    pending.set(file, drain().finally(() => pending.delete(file)));
-                });
+                while (pending.has(file)) await pending.get(file);
+                const opening = show(file);
+                pending.set(file, opening);
+                try {
+                    await opening;
+                } finally {
+                    if (pending.get(file) === opening) pending.delete(file);
+                }
             } catch (error) {
                 void window.showErrorMessage('Theme Arts: ' + String(error));
             }

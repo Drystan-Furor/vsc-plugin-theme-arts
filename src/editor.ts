@@ -2,6 +2,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import * as vscode from 'vscode';
+import { compare, keepBoth } from './conflict';
+import { Conflict, filename } from './library';
+import { acquire } from './writer';
 import { memoryWarning, Recovery } from './recovery';
 
 function background(value: unknown) {
@@ -11,20 +14,29 @@ function background(value: unknown) {
     return '#' + (hex.length === 8 && hex.endsWith('ff') ? hex.slice(0, 6) : hex);
 }
 
-export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: Awaited<ReturnType<Recovery['open']>>) {
-    const session = randomUUID();
+type Writer = Awaited<ReturnType<typeof acquire>>;
+
+export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: Awaited<ReturnType<Recovery['open']>>,
+    writer: Writer, claim: () => Promise<Writer>) {
+    let session = randomUUID();
     let closed = false;
     let { theme, base, revision } = initial;
+    const file = filename(theme.name);
     let verified = 0;
     let recovering = initial.disk !== undefined;
-    let failure = initial.conflict ? 'Conflict. Original file changed or is unavailable.'
-        : recovering ? 'Unsaved draft found.' : '';
-    if (initial.memoryOnly) failure += ' ' + memoryWarning;
+    let conflict = initial.conflict;
+    let failure = initialFailure();
     let tail = Promise.resolve();
 
-    function send(kind: string, id: number, detail?: string) {
+    function initialFailure() {
+        const reason = conflict ? 'Conflict. Original file changed or is unavailable.'
+            : recovering ? 'Unsaved draft found.' : '';
+        return initial.memoryOnly ? reason + ' ' + memoryWarning : reason;
+    }
+
+    function send(kind: string, id: number, detail?: string, previousSession?: string) {
         if (!closed) void panel.webview.postMessage({
-            kind, session, id, failure, detail, disk: recovering ? initial.disk : undefined,
+            kind, session, previousSession, id, failure, detail, disk: recovering ? initial.disk : undefined,
             value: theme.colors['editor.background'] ?? ''
         });
     }
@@ -35,10 +47,13 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
         tail = tail.then(async () => {
             if (failure) return;
             try {
+                if (!writer) throw new Error('Read-only theme.');
+                await writer.check();
                 base = await recovery.save(candidate, base, id);
                 verified = id;
                 send('saved', id);
             } catch (error) {
+                conflict = error instanceof Conflict;
                 failure = String(error);
                 // Stop promotion, but retain the newest edit already accepted in this queue.
                 if (revision !== id) {
@@ -48,7 +63,7 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
                         failure += ' ' + String(snapshotError);
                     }
                 }
-                send('failed', revision);
+                send(conflict ? 'conflict' : 'failed', revision);
                 if (closed) void vscode.window.showErrorMessage(theme.name + ' — Not saved. ' + failure);
             }
         });
@@ -69,15 +84,57 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
         }
     }
 
-    const listener = panel.webview.onDidReceiveMessage(message => {
-        if (message?.kind === 'ready') {
-            if (initial.conflict) return send('conflict', revision);
-            if (recovering) return send('draft', revision);
-            return send(failure ? 'failed' : verified === revision ? 'saved' : 'accepted', revision);
+    async function resolve(kind: string) {
+        if (kind === 'compare') return compare(panel, recovery.dir, theme);
+        if (kind === 'keepBoth') {
+            const copy = await keepBoth(recovery.dir, theme);
+            if (!copy) return;
+            await recovery.clear(file);
+            send('copied', revision, 'Saved as ' + copy.name + '. Open it with Theme Arts: Open Theme.');
+            return;
         }
+        if (conflict) {
+            const answer = await vscode.window.showWarningMessage(
+                'Discard pending changes to ' + theme.name + ' and reload from disk?', { modal: true }, 'Reload');
+            if (answer !== 'Reload') return;
+            initial = await recovery.open(file, true);
+            await recovery.clear(file);
+        } else {
+            const next = await claim();
+            initial = await recovery.open(file, !next);
+            writer = next;
+        }
+        ({ theme, base, revision } = initial);
+        verified = 0;
+        recovering = initial.disk !== undefined;
+        conflict = initial.conflict;
+        failure = initialFailure();
+        const previousSession = session;
+        session = randomUUID();
+        ready(previousSession);
+    }
+
+    function ready(previousSession?: string) {
+        const kind = !writer ? 'readonly' : conflict ? 'conflict' : recovering ? 'draft'
+            : failure ? 'failed' : verified === revision ? 'saved' : 'accepted';
+        send(kind, revision, undefined, previousSession);
+    }
+
+    const listener = panel.webview.onDidReceiveMessage(message => {
+        if (message?.kind === 'ready') return ready();
         if (message?.session !== session) return;
+        if ((!writer && message.kind === 'reload') ||
+            (conflict && ['compare', 'reload', 'keepBoth'].includes(message.kind))) {
+            const kind = message.kind;
+            tail = tail.then(async () => {
+                if (closed || message.session !== session || (writer && !conflict)) return;
+                await resolve(kind);
+            }).catch(error => send('actionFailed', revision, String(error)));
+            return tail;
+        }
+        if (!writer) return ready();
         if (message.kind === 'export' && failure) return offerCopy();
-        if (initial.conflict) return send('conflict', revision);
+        if (conflict) return send('conflict', revision);
         if (failure && message.kind === (recovering ? 'recover' : 'retry')) {
             recovering = false;
             failure = '';
@@ -148,6 +205,9 @@ greet("World");</pre>
 <section hidden aria-label="Unsaved changes">
     <p id="comparison"></p>
     <button id="retry">Retry</button>
+    <button id="compare">Compare</button>
+    <button id="reload">Reload</button>
+    <button id="keepBoth">Keep Both</button>
     <button id="export">Export Copy</button>
     <p id="result" role="status"></p>
 </section>
