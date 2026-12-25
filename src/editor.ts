@@ -6,8 +6,10 @@ import { compare, keepBoth } from './conflict';
 import { Conflict, filename } from './library';
 import { acquire } from './writer';
 import { memoryWarning, Recovery } from './recovery';
+import { overlays, targets, workbench } from './workbench';
+import { styles } from './styles';
 
-function background(value: unknown) {
+function hexColor(value: unknown) {
     if (typeof value !== 'string' || !/^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(value)) return;
     let hex = value.slice(1).toLowerCase();
     if (hex.length <= 4) hex = hex.replace(/./g, '$&$&');
@@ -22,6 +24,7 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
     let closed = false;
     let { theme, base, revision } = initial;
     const file = filename(theme.name);
+    let target = initial.target;
     let verified = 0;
     let recovering = initial.disk !== undefined;
     let conflict = initial.conflict;
@@ -37,19 +40,21 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
     function send(kind: string, id: number, detail?: string, previousSession?: string) {
         if (!closed) void panel.webview.postMessage({
             kind, session, previousSession, id, failure, detail, disk: recovering ? initial.disk : undefined,
-            value: theme.colors?.['editor.background'] ?? ''
+            target, value: theme.colors?.[target] ?? '',
+            colors: Object.fromEntries(targets.map(key => [key, theme.colors?.[key]]))
         });
     }
 
     function enqueue() {
         const candidate = theme;
         const id = revision;
+        const key = target;
         tail = tail.then(async () => {
             if (failure) return;
             try {
                 if (!writer) throw new Error('Read-only theme.');
                 await writer.check();
-                base = await recovery.save(candidate, base, id);
+                base = await recovery.save(candidate, base, id, key);
                 verified = id;
                 send('saved', id);
             } catch (error) {
@@ -58,7 +63,7 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
                 // Stop promotion, but retain the newest edit already accepted in this queue.
                 if (revision !== id) {
                     try {
-                        await recovery.snapshot(theme, base, revision);
+                        await recovery.snapshot(theme, base, revision, target);
                     } catch (snapshotError) {
                         failure += ' ' + String(snapshotError);
                     }
@@ -104,7 +109,7 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
             initial = await recovery.open(file, !next);
             writer = next;
         }
-        ({ theme, base, revision } = initial);
+        ({ theme, base, revision, target } = initial);
         verified = 0;
         recovering = initial.disk !== undefined;
         conflict = initial.conflict;
@@ -146,11 +151,16 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
         if (Number.isSafeInteger(id) && id > 0 && id <= revision) {
             return send(id <= verified ? 'saved' : 'accepted', id);
         }
-        const value = background(message.value);
+        const key = message.target ?? 'editor.background';
+        const value = hexColor(message.value);
+        if (!targets.includes(key) || (overlays.includes(key) && value?.length !== 9)) {
+            return send('rejected', revision);
+        }
         if (!value || id !== revision + 1 || base !== revision) return send('rejected', revision);
 
         revision = id;
-        theme = { ...theme, colors: { ...theme.colors, 'editor.background': value } };
+        target = key;
+        theme = { ...theme, colors: { ...theme.colors, [key]: value } };
         send('accepted', id);
         return enqueue();
     });
@@ -164,7 +174,7 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
 
 function render(name: string, type: string) {
     const nonce = randomUUID();
-    const script = readFileSync(join(__dirname, 'webview.js'), 'utf8');
+    const script = ['inspector.js', 'webview.js'].map(file => readFileSync(join(__dirname, file), 'utf8')).join('\n');
     const dark = type === 'dark';
     return `<!doctype html>
 <html lang="en">
@@ -172,34 +182,20 @@ function render(name: string, type: string) {
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'">
 <style nonce="${nonce}">
-body { max-width: 46rem; margin: 3rem auto; padding: 0 1.5rem; }
-header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 1rem; }
-h1 { font-size: 1.6rem; font-weight: 500; overflow-wrap: anywhere; }
-output { margin-left: auto; }
-pre, input { font: 1rem/1.7 var(--vscode-editor-font-family, monospace); }
-pre { background: ${dark ? '#1e1e1e' : '#ffffff'}; color: ${dark ? '#d4d4d4' : '#333333'};
-      padding: 2rem; overflow: auto; border: 1px solid var(--vscode-contrastBorder, transparent); }
-input { display: block; width: 14ch; padding: .3rem .6rem; margin: .5rem 0;
-        color: var(--vscode-input-foreground); background: var(--vscode-input-background);
-        border: 1px solid var(--vscode-input-border, transparent); }
-input:focus { outline: 1px solid var(--vscode-focusBorder); }
-button { margin: .7rem .5rem 0 0; padding: .4rem .8rem; cursor: pointer;
-         background: var(--vscode-button-background); color: var(--vscode-button-foreground);
-         border: 1px solid var(--vscode-contrastBorder, transparent); }
-button:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
-#error { color: var(--vscode-errorForeground); overflow-wrap: anywhere; }
+${styles}
 </style>
 </head>
 <body>
-<header><h1>${name}</h1><span>${dark ? 'Dark' : 'Light'}</span><output aria-live="polite">Loading…</output></header>
-<pre aria-label="Editor preview">function greet(name) {
-    return "Hello, " + name;
-}
-
-greet("World");</pre>
-<label>editor.background · HEX
-<input disabled required pattern="#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})" placeholder="Inherited" aria-describedby="hint error" spellcheck="false">
-</label>
+<header><h1>${name}</h1><span>${dark ? 'Dark' : 'Light'}</span><output aria-live="polite" tabindex="0">Loading…</output></header>
+<main>
+<aside aria-label="Color inspector">
+<label for="search">Find a preview color</label>
+<input id="search" type="search" placeholder="Search by name or ID" autocomplete="off">
+<div id="matches"></div>
+<h2 id="label">Editor background</h2>
+<div id="roles" aria-label="Color roles"></div>
+<label for="hex">HEX</label>
+<div class="field"><span id="chip"></span><input id="hex" disabled required pattern="#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})" placeholder="Inherited" aria-describedby="hint error" spellcheck="false"></div>
 <div id="hint">Paste, press Enter or leave the field to save. Escape cancels.</div>
 <div id="error" role="alert"></div>
 <section hidden aria-label="Unsaved changes">
@@ -211,6 +207,14 @@ greet("World");</pre>
     <button id="export">Export Copy</button>
     <p id="result" role="status"></p>
 </section>
+<button id="locate">Show in preview</button>
+</aside>
+<div id="split" role="separator" aria-label="Resize inspector" aria-orientation="vertical" tabindex="0"></div>
+<article aria-label="Sample workbench">
+<button id="toggle" aria-expanded="true" aria-controls="preview">Hide preview</button>
+${workbench(dark)}
+</article>
+</main>
 <script nonce="${nonce}">${script}</script>
 </body></html>`;
 }

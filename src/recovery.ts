@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
+import { targets } from './workbench';
 import { Conflict, filename, persist, read, readBase, serialize, stage, Theme, validate } from './library';
 
 function fingerprint(bytes: Buffer) {
@@ -12,6 +13,7 @@ export const memoryWarning = 'Draft only in memory. Closing VS Code risks losing
 interface Draft {
     theme: Theme;
     revision: number;
+    target: string;
     base: string;
     candidate: string;
 }
@@ -31,6 +33,8 @@ export class Recovery {
             if (!stat.isFile() || stat.size > 5 * 1024 * 1024) throw new Error('Invalid recovery file.');
             const draft: Draft = JSON.parse(await fs.readFile(path, 'utf8'));
             validate(draft.theme, file);
+            draft.target ??= 'editor.background';
+            if (!targets.includes(draft.target)) throw new Error('Invalid recovery target.');
             if (draft.candidate !== fingerprint(serialize(draft.theme)) || !Number.isSafeInteger(draft.revision)) {
                 throw new Error('Invalid recovery snapshot.');
             }
@@ -79,15 +83,15 @@ export class Recovery {
         const base = fingerprint(disk.bytes);
         if (draft && draft.candidate === base) await this.clear(file);
         else if (draft) {
-            return { ...draft, memoryOnly, disk: disk.theme.colors?.['editor.background'] ?? 'Inherited', conflict: draft.base !== base };
+            return { ...draft, memoryOnly, disk: disk.theme.colors?.[draft.target] ?? 'Inherited', conflict: draft.base !== base };
         }
-        return { theme: disk.theme, base, revision: 0, disk: undefined, conflict: false, memoryOnly: false };
+        return { theme: disk.theme, target: 'editor.background', base, revision: 0, disk: undefined, conflict: false, memoryOnly: false };
     }
 
-    async snapshot(theme: Theme, base: string, revision: number) {
+    async snapshot(theme: Theme, base: string, revision: number, target: string) {
         const file = filename(theme.name);
         const candidate = fingerprint(serialize(theme));
-        const draft = { theme, base, revision, candidate };
+        const draft = { theme, base, revision, candidate, target };
         this.memory.set(file, draft);
         const path = join(this.storage, file);
         const bytes = Buffer.from(JSON.stringify(draft));
@@ -103,9 +107,9 @@ export class Recovery {
         return draft;
     }
 
-    async save(theme: Theme, base: string, revision: number) {
+    async save(theme: Theme, base: string, revision: number, target: string) {
         const file = filename(theme.name);
-        const { candidate } = await this.snapshot(theme, base, revision);
+        const { candidate } = await this.snapshot(theme, base, revision, target);
         const current = await readBase(this.dir, file);
         const actual = fingerprint(current.bytes);
         if (actual !== candidate) {

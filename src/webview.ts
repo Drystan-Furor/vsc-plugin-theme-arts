@@ -2,8 +2,7 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
 
 (() => {
     const host = acquireVsCodeApi();
-    const input = document.querySelector('input')!;
-    const sample = document.querySelector('pre')!;
+    const input = document.querySelector<HTMLInputElement>('#hex')!;
     const status = document.querySelector('output')!;
     const error = document.getElementById('error')!;
     const actions = document.querySelector('section')!;
@@ -21,11 +20,35 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
     let dirty = false;
     let failed = false;
 
+    let target = 'editor.background';
+    const sample = inspector(id => {
+        if (dirty && !input.validity.valid) {
+            input.focus();
+            return false;
+        }
+        target = id;
+        input.setAttribute('aria-label', id + ' HEX');
+        input.value = committed = sample.get(id) || '';
+        input.setCustomValidity('');
+        input.setAttribute('aria-invalid', 'false');
+        if (!failed) error.textContent = overlayWarning();
+        return true;
+    });
+
+    function overlayWarning() {
+        const hex = input.value.toLowerCase();
+        if (!sample.overlay(target) || !hex || input.validity.patternMismatch) return '';
+        if ((hex.length === 5 && !hex.endsWith('f')) || (hex.length === 9 && !hex.endsWith('ff'))) return '';
+        return 'Use a transparent overlay so the text remains visible. Include an alpha below FF.';
+    }
+
     function preview() {
+        const warning = overlayWarning();
+        input.setCustomValidity(dirty ? warning : '');
         const valid = !dirty || input.validity.valid;
         input.setAttribute('aria-invalid', String(!valid));
-        error.textContent = valid ? '' : 'Enter # followed by 3, 4, 6 or 8 hex digits. Escape cancels.';
-        sample.style.backgroundColor = valid ? input.value : committed;
+        error.textContent = warning || (valid ? '' : 'Enter # followed by 3, 4, 6 or 8 hex digits. Escape cancels.');
+        sample.preview(target, valid ? input.value : committed);
         status.value = dirty ? 'Editing' : saving ? 'Saving…' : 'Saved';
     }
 
@@ -36,15 +59,15 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
             committed = input.value;
             saving = true;
             const base = revision++;
-            host.postMessage({ kind: 'edit', session, base, id: revision, value: committed });
+            host.postMessage({ kind: 'edit', session, target, base, id: revision, value: committed });
         }
         preview();
     }
 
     input.addEventListener('input', event => {
         dirty = true;
-        if ((event as InputEvent).inputType === 'insertFromPaste') complete();
         preview();
+        if ((event as InputEvent).inputType === 'insertFromPaste') complete();
     });
     input.addEventListener('blur', complete);
     input.addEventListener('keydown', event => {
@@ -77,7 +100,7 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
             failed = dirty = saving = false;
             session = data.session;
             revision = data.id;
-            input.value = committed = data.value;
+            sample.load(data.colors ?? { 'editor.background': data.value }, data.target ?? 'editor.background');
             input.disabled = false;
             input.focus();
         }
@@ -112,8 +135,8 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
             retry.dataset.action = data.kind === 'draft' ? 'recover' : 'retry';
             retry.textContent = data.kind === 'draft' ? 'Recover' : 'Retry';
             document.getElementById('comparison')!.textContent =
-                readonly ? '' : (data.disk === undefined ? '' : 'On disk: ' + data.disk + ' · ') + 'Draft: ' + data.value;
-            sample.style.backgroundColor = data.value;
+                readonly ? '' : (data.disk === undefined ? '' : 'On disk: ' + data.disk + ' · ') + 'Draft: ' + data.value + ' (' + (data.target ?? target) + ')';
+            sample.preview(data.target ?? 'editor.background', data.value);
             return;
         }
         if (data.id !== revision || (failed && !retry.disabled)) return;
@@ -124,8 +147,12 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
             hint.hidden = false;
             result.textContent = '';
             saving = false;
-            committed = data.value;
-            if (!dirty) input.value = committed;
+            const key = data.target ?? 'editor.background';
+            if (key !== target) sample.preview(key, data.value);
+            else {
+                committed = data.value;
+                if (!dirty) input.value = committed;
+            }
         }
         preview();
     });

@@ -5,6 +5,7 @@ import * as vscode from 'vscode';
 import { create, filename, list, Theme } from './library';
 import { readImport } from './import';
 import { Recovery } from './recovery';
+import { targets } from './workbench';
 import { acquire } from './writer';
 
 const { window } = vscode;
@@ -18,9 +19,9 @@ async function importTheme(dir: string) {
     if (files[0].scheme !== 'file') throw new Error('Select a local JSON file.');
     const source = await readImport(files[0].fsPath);
     const theme = await newTheme(dir, source);
-    if (theme && (source.tokenColors || source.semanticTokenColors ||
-        Object.keys(source.colors ?? {}).some(id => id !== 'editor.background'))) {
-        void window.showWarningMessage('Only editor.background is previewed. Other color IDs and token styles are preserved. VS Code may ignore unknown IDs or unsupported styles.');
+    if (theme && (source.tokenColors?.length || Object.keys(source.semanticTokenColors ?? {}).length ||
+        Object.keys(source.colors ?? {}).some(id => !targets.includes(id)))) {
+        void window.showWarningMessage('Colors and token styles outside the sample are preserved but not previewed. VS Code may ignore unknown IDs or unsupported styles.');
     }
     return theme;
 }
