@@ -31,8 +31,52 @@ input { width:100%; min-width:0; color:var(--vscode-input-foreground,inherit) }
 #roles button { margin-bottom:5px; user-select:text }
 #roles [aria-pressed=true] { border-left:3px solid var(--accent); background:var(--vscode-list-activeSelectionBackground,#214974);
     color:var(--vscode-list-activeSelectionForeground,#fff) }
-#chip { width:34px; height:34px; flex:none; border:1px solid var(--line); border-radius:4px }
+#chip { display:block; height:100% }
+.checker { background:repeating-conic-gradient(#888 0 25%,#eee 0 50%) 0 0/10px 10px;
+    width:32px; height:32px; padding:0; flex:none; border:1px solid var(--line); border-radius:4px; overflow:hidden }
+#reset { flex:none; white-space:nowrap }
+#hex { flex:1 }
+#announcement { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden }
+#reset:disabled { opacity:.55; cursor:default }
+#summary { font:13px var(--mono); flex:1; min-width:0 }
+#recent { margin:12px 0; font-size:12px }
+#swatches { display:flex; flex-wrap:wrap; gap:7px; margin-top:5px }
+#swatches button { border-radius:50%; width:26px; height:26px }
+#swatches button::after { content:""; display:block; height:100%; background:var(--swatch) }
+.field { gap:7px }
+
 #hex { font:14px/1.5 var(--mono) }
+.modes { display:flex; gap:3px; margin-bottom:8px }
+.modes button { flex:1; font-weight:550; padding:4px }
+.modes [aria-pressed=true] { border-color:var(--accent); color:var(--vscode-list-activeSelectionForeground,#fff);
+    background:var(--vscode-list-activeSelectionBackground,#214974) }
+#mix { border:0; margin:0; padding:0; min-width:0 }
+.channel { display:grid; grid-template-columns:86px minmax(36px,1fr) 56px; gap:7px; align-items:center; margin:5px 0 }
+.channel label { font-size:12px; margin:0 }
+.channel input { margin:0; padding:3px; font-size:12px }
+.channel [type=range] { padding:0; accent-color:var(--accent); cursor:pointer; touch-action:none }
+#opacityRange,#hueRange { appearance:none; border-radius:12px; height:15px; border:1px solid var(--line) }
+#opacityRange { background:linear-gradient(to right,transparent,var(--solid)),repeating-conic-gradient(#888 0 25%,#eee 0 50%) 0 0/10px 10px }
+#hueRange { background:linear-gradient(to right,red,yellow,lime,cyan,blue,magenta,red) }
+#opacityRange::-webkit-slider-thumb,#hueRange::-webkit-slider-thumb { appearance:none; width:15px; height:15px;
+    background:transparent; border-radius:50%; border:2px solid white; box-shadow:0 0 0 1px #222 }
+.picker { width:min(190px,100%); aspect-ratio:1; position:relative; margin:14px auto }
+#wheel,#pad { position:absolute; cursor:crosshair; touch-action:none; user-select:none }
+#wheel { inset:0; border-radius:50%; background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red) }
+#wheel::before { content:""; position:absolute; inset:10%; background:var(--vscode-editor-background,#181a1f); border-radius:50% }
+#pad { inset:23%; background:linear-gradient(transparent,black),linear-gradient(to right,white,var(--tone)) }
+#wheel::after,#pad::after { content:""; position:absolute; width:12px; height:12px; border-radius:50%;
+    border:2px solid white; box-shadow:0 0 0 1px #222; pointer-events:none }
+#wheel::after { left:50%; top:5%; transform-origin:50% calc(50% + 45cqw); transform:translate(-50%,-50%) rotate(var(--angle)) }
+#wheel { container-type:inline-size }
+#pad::after { left:var(--x); top:var(--y); transform:translate(-50%,-50%) }
+@media (min-width:881px) { article { position:sticky; top:70px; align-self:start } }
+@media (forced-colors:active) {
+    .picker,.checker { forced-color-adjust:none }
+    #hueRange,#opacityRange { appearance:auto; background:Canvas }
+    #swatches button:focus-visible { outline:2px solid Highlight }
+}
+
 #hint,#error,#comparison { margin:8px 0; font-size:12px }
 #error { color:var(--vscode-errorForeground,#ff9999) }
 #locate,section button { margin-top:12px }

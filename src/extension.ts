@@ -106,7 +106,7 @@ export function activate(context: vscode.ExtensionContext) {
             const initial = await recovery.open(file, !writer);
             const panel = window.createWebviewPanel('themeArts.editor', initial.theme.name, vscode.ViewColumn.Active,
                 { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [] });
-            const drain = attach(panel, recovery, initial, writer, async () => writer ??= await claim());
+            const drain = attach(panel, recovery, initial, writer, async () => writer ??= await claim(), context.globalState);
             panels.set(file, panel);
             panel.onDidDispose(() => {
                 panels.delete(file);

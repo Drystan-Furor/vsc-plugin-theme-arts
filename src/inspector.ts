@@ -181,6 +181,7 @@ function inspector(select: (id: string) => boolean) {
             paint();
         },
         overlay(id: string) { return overlays.includes(id); },
+        fallback(id: string) { return defaults[id]; },
         get(id: string) { return colors[id]; }
     };
 }

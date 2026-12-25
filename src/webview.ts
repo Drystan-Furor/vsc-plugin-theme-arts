@@ -13,6 +13,8 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
     const keepBoth = document.getElementById('keepBoth')!;
     const compare = document.getElementById('compare')!;
     const exportButton = document.getElementById('export')!;
+    const reset = document.querySelector<HTMLButtonElement>('#reset')!;
+    const summary = document.getElementById('summary')!;
     let session = '';
     let revision = 0;
     let committed = '';
@@ -21,17 +23,28 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
     let failed = false;
 
     let target = 'editor.background';
+    let numericError = '';
+    const mix = colorMixer(input, (value, message = '') => {
+        if (failed) return;
+        numericError = message;
+        input.value = value;
+        dirty = true;
+        preview();
+    }, complete, cancel);
     const sample = inspector(id => {
         if (dirty && !input.validity.valid) {
-            input.focus();
+            if (!input.hidden) input.focus();
             return false;
         }
         target = id;
         input.setAttribute('aria-label', id + ' HEX');
         input.value = committed = sample.get(id) || '';
+        mix.load(committed || sample.fallback(id));
+        mix.remember();
         input.setCustomValidity('');
         input.setAttribute('aria-invalid', 'false');
         if (!failed) error.textContent = overlayWarning();
+        refreshField();
         return true;
     });
 
@@ -42,30 +55,57 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
         return 'Use a transparent overlay so the text remains visible. Include an alpha below FF.';
     }
 
+    function refreshField() {
+        reset.disabled = failed || !committed;
+        summary.textContent = input.value || 'Inherited';
+    }
+
     function preview() {
-        const warning = overlayWarning();
+        refreshField();
+        const warning = numericError || overlayWarning();
         input.setCustomValidity(dirty ? warning : '');
         const valid = !dirty || input.validity.valid;
         input.setAttribute('aria-invalid', String(!valid));
         error.textContent = warning || (valid ? '' : 'Enter # followed by 3, 4, 6 or 8 hex digits. Escape cancels.');
         sample.preview(target, valid ? input.value : committed);
-        status.value = dirty ? 'Editing' : saving ? 'Saving…' : 'Saved';
+        const next = dirty ? 'Editing' : saving ? 'Saving…' : 'Saved';
+        if (status.value !== next) status.value = next;
     }
+
+    function submit(value: string) {
+        committed = value;
+        saving = true;
+        const base = revision++;
+        host.postMessage({ kind: 'edit', session, target, base, id: revision, value: value || null });
+    }
+
+    reset.onclick = () => {
+        if (failed || !committed) return;
+        submit('');
+        cancel();
+    };
 
     function complete() {
         if (!dirty || failed || !input.validity.valid) return;
         dirty = false;
-        if (input.value !== committed) {
-            committed = input.value;
-            saving = true;
-            const base = revision++;
-            host.postMessage({ kind: 'edit', session, target, base, id: revision, value: committed });
-        }
+        mix.remember();
+        if (input.value !== committed) submit(input.value);
+        preview();
+    }
+
+    function cancel() {
+        if (failed) return;
+        numericError = '';
+        dirty = false;
+        input.value = committed;
+        mix.restore(committed || sample.fallback(target));
         preview();
     }
 
     input.addEventListener('input', event => {
+        numericError = '';
         dirty = true;
+        mix.load(input.value);
         preview();
         if ((event as InputEvent).inputType === 'insertFromPaste') complete();
     });
@@ -73,11 +113,7 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
     input.addEventListener('keydown', event => {
         if (event.isComposing || failed) return;
         if (event.key === 'Enter') complete();
-        if (event.key === 'Escape') {
-            dirty = false;
-            input.value = committed;
-            preview();
-        }
+        if (event.key === 'Escape') cancel();
     });
 
     retry.addEventListener('click', () => {
@@ -104,6 +140,7 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
             input.disabled = false;
             input.focus();
         }
+        if (data.recent && data.id === revision) mix.swatches(data.recent);
         if (['exported', 'exportFailed', 'actionFailed', 'copied'].includes(data.kind)) {
             if (data.kind === 'copied') {
                 status.value = 'Copy saved';
@@ -121,6 +158,8 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
                 input.value = committed = data.value;
             }
             failed = true;
+            reset.disabled = true;
+            mix.controls.disabled = true;
             input.readOnly = true;
             status.value = readonly ? 'Read-only' : 'Not saved';
             error.textContent = readonly ? 'Another window may be editing this theme. Reload to check write access.'
@@ -135,17 +174,22 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
             retry.dataset.action = data.kind === 'draft' ? 'recover' : 'retry';
             retry.textContent = data.kind === 'draft' ? 'Recover' : 'Retry';
             document.getElementById('comparison')!.textContent =
-                readonly ? '' : (data.disk === undefined ? '' : 'On disk: ' + data.disk + ' · ') + 'Draft: ' + data.value + ' (' + (data.target ?? target) + ')';
+                readonly ? '' : (data.disk === undefined ? '' : 'On disk: ' + data.disk + ' · ') + 'Draft: ' + (data.value || 'Inherited') + ' (' + (data.target ?? target) + ')';
             sample.preview(data.target ?? 'editor.background', data.value);
             return;
         }
         if (data.id !== revision || (failed && !retry.disabled)) return;
         if (data.kind === 'saved') {
             failed = false;
+            mix.controls.disabled = false;
             input.readOnly = false;
             actions.hidden = true;
             hint.hidden = false;
             result.textContent = '';
+            if (saving) {
+                document.getElementById('announcement')!.textContent =
+                    (data.target ?? target) + ' saved as ' + (data.value || 'inherited');
+            }
             saving = false;
             const key = data.target ?? 'editor.background';
             if (key !== target) sample.preview(key, data.value);

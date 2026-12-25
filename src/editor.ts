@@ -19,7 +19,7 @@ function hexColor(value: unknown) {
 type Writer = Awaited<ReturnType<typeof acquire>>;
 
 export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: Awaited<ReturnType<Recovery['open']>>,
-    writer: Writer, claim: () => Promise<Writer>) {
+    writer: Writer, claim: () => Promise<Writer>, state: vscode.Memento) {
     let session = randomUUID();
     let closed = false;
     let { theme, base, revision } = initial;
@@ -37,9 +37,14 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
         return initial.memoryOnly ? reason + ' ' + memoryWarning : reason;
     }
 
+    function recent() {
+        return state?.get<string[]>('recentColors', []) ?? [];
+    }
+
     function send(kind: string, id: number, detail?: string, previousSession?: string) {
         if (!closed) void panel.webview.postMessage({
             kind, session, previousSession, id, failure, detail, disk: recovering ? initial.disk : undefined,
+            recent: kind === 'accepted' ? undefined : recent(),
             target, value: theme.colors?.[target] ?? '',
             colors: Object.fromEntries(targets.map(key => [key, theme.colors?.[key]]))
         });
@@ -56,6 +61,15 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
                 await writer.check();
                 base = await recovery.save(candidate, base, id, key);
                 verified = id;
+                const color = candidate.colors?.[key];
+                if (state && color && recent()[0] !== color) {
+                    const next = [color, ...recent().filter(item => item !== color)].slice(0, 6);
+                    try {
+                        await state.update('recentColors', next);
+                    } catch {
+                        void vscode.window.showWarningMessage('Theme saved. Recent colors could not be updated.');
+                    }
+                }
                 send('saved', id);
             } catch (error) {
                 conflict = error instanceof Conflict;
@@ -153,14 +167,18 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
         }
         const key = message.target ?? 'editor.background';
         const value = hexColor(message.value);
-        if (!targets.includes(key) || (overlays.includes(key) && value?.length !== 9)) {
+        const reset = message.value === null;
+        if (!targets.includes(key) || (!reset && (!value || (overlays.includes(key) && value.length !== 9)))) {
             return send('rejected', revision);
         }
-        if (!value || id !== revision + 1 || base !== revision) return send('rejected', revision);
+        if (id !== revision + 1 || base !== revision) return send('rejected', revision);
 
         revision = id;
         target = key;
-        theme = { ...theme, colors: { ...theme.colors, [key]: value } };
+        const colors = { ...theme.colors };
+        if (value) colors[key] = value;
+        else delete colors[key];
+        theme = { ...theme, colors };
         send('accepted', id);
         return enqueue();
     });
@@ -174,7 +192,14 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
 
 function render(name: string, type: string) {
     const nonce = randomUUID();
-    const script = ['inspector.js', 'webview.js'].map(file => readFileSync(join(__dirname, file), 'utf8')).join('\n');
+    const script = ['inspector.js', 'mixer.js', 'webview.js'].map(file => readFileSync(join(__dirname, file), 'utf8')).join('\n');
+    function channel(id: string, label: string, max: number) {
+        return `<div class="channel">
+            <label for="${id}">${label}</label>
+            <input id="${id}Range" type="range" min="0" max="${max}" aria-label="${label} slider">
+            <input id="${id}" type="number" min="0" max="${max}" required aria-describedby="error">
+        </div>`;
+    }
     const dark = type === 'dark';
     return `<!doctype html>
 <html lang="en">
@@ -194,10 +219,26 @@ ${styles}
 <div id="matches"></div>
 <h2 id="label">Editor background</h2>
 <div id="roles" aria-label="Color roles"></div>
-<label for="hex">HEX</label>
-<div class="field"><span id="chip"></span><input id="hex" disabled required pattern="#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})" placeholder="Inherited" aria-describedby="hint error" spellcheck="false"></div>
-<div id="hint">Paste, press Enter or leave the field to save. Escape cancels.</div>
+<div class="modes" role="group" aria-label="Color format">
+    <button id="hexMode" aria-pressed="true">HEX</button>
+    <button id="rgbMode" aria-pressed="false">RGB</button>
+</div>
+<div class="field"><span class="checker"><span id="chip"></span></span><span id="summary" hidden></span><input id="hex" disabled required pattern="#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})" placeholder="Inherited" aria-describedby="hint error" spellcheck="false"><button id="reset" disabled>Reset</button></div>
+<fieldset id="mix" disabled>
+    <div id="rgb" hidden>${channel('red', 'Red', 255)}${channel('green', 'Green', 255)}${channel('blue', 'Blue', 255)}</div>
+    <div class="picker" aria-hidden="true">
+        <div id="wheel"></div>
+        <div id="pad"></div>
+    </div>
+    ${channel('hue', 'Hue °', 360)}
+    ${channel('saturation', 'Saturation %', 100)}
+    ${channel('brightness', 'Brightness %', 100)}
+    ${channel('opacity', 'Opacity %', 100)}
+    <div id="recent" hidden><span>Recent colors</span><div id="swatches"></div></div>
+</fieldset>
+<div id="hint">Release, press Enter or leave the field to save. Escape cancels.</div>
 <div id="error" role="alert"></div>
+<span id="announcement" role="status"></span>
 <section hidden aria-label="Unsaved changes">
     <p id="comparison"></p>
     <button id="retry">Retry</button>
