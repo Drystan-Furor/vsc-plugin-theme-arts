@@ -35,7 +35,11 @@ label { display:block; font-weight:550; margin-bottom:6px }
 input { width:100%; min-width:0; color:var(--vscode-input-foreground,inherit) }
 .filters { display:flex; gap:9px; align-items:center; margin:9px 0; flex-wrap:wrap }
 .filters label { display:flex; align-items:center; font-size:12px; margin:0; gap:5px; font-weight:400 }
-#changed { margin:0; width:auto; accent-color:var(--accent) }
+#rules { width:100% }
+#ruleActions { padding:0; border:0; min-width:0; margin:10px 0 }
+#scopeLabel,#styleLabel { font:12px/1.5 var(--mono); margin-top:5px }
+#ruleSample { color:var(--ink); padding:8px; font:14px var(--mono); margin-top:4px }
+#changed,#font input { margin:0; width:auto; accent-color:var(--accent) }
 #area { min-width:90px; flex:1; font-size:12px; padding:5px }
 #area option { color:var(--vscode-dropdown-foreground,inherit); background:var(--vscode-dropdown-background,#30343b) }
 #origin,#noSample { font-size:12px; margin:4px 0 8px; color:var(--vscode-descriptionForeground,inherit) }

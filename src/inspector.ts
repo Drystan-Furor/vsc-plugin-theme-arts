@@ -1,4 +1,4 @@
-function inspector(select: (id: string) => boolean) {
+function inspector(select: (id: string) => boolean, edit: Parameters<typeof syntaxInspector>[1]) {
     const frame = document.getElementById('frame')!;
     const defaults: Record<string, string> = Object.assign(Object.create(null), JSON.parse(frame.dataset.defaults!));
     const colors: Record<string, string> = Object.create(null);
@@ -30,11 +30,13 @@ function inspector(select: (id: string) => boolean) {
     const value = (id: string): string => colors[id] ||
         (id === 'editor.selectionForeground' ? value('editor.foreground') : defaults[id]);
 
+    const syntax = syntaxInspector(id => choose(id, undefined, false), edit);
     const catalog = colorSearch(label, choose, key => {
         frame.querySelector('.candidate')?.classList.remove('candidate');
         regions.find(node => ids(node).includes(key))?.classList.add('candidate');
     }, key => !!colors[key]);
 
+    const ruleSample = document.getElementById('ruleSample')!;
     const ratio = document.getElementById('ratio')!;
     const base = defaults['editor.background'];
     frame.style.setProperty('--base', base);
@@ -87,7 +89,7 @@ function inspector(select: (id: string) => boolean) {
         'editorGroupHeader.tabsBackground', 'terminal.background']);
 
     function paint() {
-        updateContrast();
+        if (!syntax.isRule(current)) updateContrast();
         for (const node of regions) {
             const { bg, fg } = node.dataset;
             // These buttons select the strip behind them. Paint each translucent layer once.
@@ -101,7 +103,10 @@ function inspector(select: (id: string) => boolean) {
         frame.style.setProperty('--tabs', value('editorGroupHeader.tabsBackground'));
         frame.style.setProperty('--tree', value('sideBar.background'));
         frame.style.setProperty('--terminal', value('terminal.background'));
-        document.getElementById('chip')!.style.backgroundColor = value(current) || 'transparent';
+        ruleSample.style.backgroundColor = value('editor.background');
+        ruleSample.style.setProperty('--ink', value('editor.foreground'));
+        const chip = syntax.isRule(current) ? syntax.get(current) : value(current);
+        document.getElementById('chip')!.style.backgroundColor = chip || 'transparent';
     }
 
     function state() {
@@ -127,7 +132,8 @@ function inspector(select: (id: string) => boolean) {
     }
 
     function choose(id: string, origin?: HTMLElement, focus = true) {
-        if (!select(id)) return;
+        if (!select(id)) return false;
+        syntax.select(id);
         current = id;
         const mode = scenes[id] || scenes[id.split('.')[0]];
         if (mode && !origin && id in defaults) scene.value = mode;
@@ -136,6 +142,12 @@ function inspector(select: (id: string) => boolean) {
         selected?.classList.remove('selected');
         selected = origin ?? regions.find(node => ids(node).includes(id));
         selected?.classList.add('selected');
+        if (syntax.isRule(id)) {
+            noSample.hidden = locateButton.hidden = true;
+            caption.textContent = 'TextMate · approximate preview';
+            document.getElementById('label')!.textContent = 'Syntax foreground';
+            return true;
+        }
         noSample.hidden = !!selected;
         locateButton.hidden = !selected;
         caption.textContent = label(id);
@@ -150,6 +162,7 @@ function inspector(select: (id: string) => boolean) {
         }
         catalog.selected(id);
         if (focus) roles.querySelector<HTMLButtonElement>('[aria-pressed=true]')!.focus();
+        return true;
     }
 
     for (const node of regions) {
@@ -211,6 +224,7 @@ function inspector(select: (id: string) => boolean) {
         }
     };
     return {
+        syntax,
         load(values: Record<string, string>, target: string) {
             for (const key of Object.keys(colors)) delete colors[key];
             Object.assign(colors, values);
@@ -218,15 +232,17 @@ function inspector(select: (id: string) => boolean) {
             choose(target, undefined, false);
         },
         restore(id: string, color: string) {
-            colors[id] = color;
+            if (syntax.isRule(id)) syntax.preview(id, color);
+            else colors[id] = color;
             choose(id, undefined, false);
         },
         preview(id: string, color: string) {
-            colors[id] = color;
+            if (syntax.isRule(id)) syntax.preview(id, color);
+            else colors[id] = color;
             paint();
         },
         overlay(id: string) { return catalog.overlay(id); },
-        fallback(id: string) { return id === 'editor.selectionForeground' ? value('editor.foreground') : defaults[id] || '#000000'; },
-        get(id: string) { return colors[id]; }
+        fallback(id: string) { return syntax.isRule(id) || id === 'editor.selectionForeground' ? value('editor.foreground') : defaults[id] || '#000000'; },
+        get(id: string) { return syntax.isRule(id) ? syntax.get(id) : colors[id]; }
     };
 }

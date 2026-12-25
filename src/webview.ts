@@ -17,7 +17,7 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
     const summary = document.getElementById('summary')!;
     const undo = document.querySelector<HTMLButtonElement>('#undo')!;
     const redo = document.querySelector<HTMLButtonElement>('#redo')!;
-    let historyPending = false;
+    let pending = false;
     let session = '';
     let revision = 0;
     let committed = '';
@@ -35,6 +35,7 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
         preview();
     }, complete, cancel);
     const sample = inspector(id => {
+        if (pending) return false;
         if (dirty && !input.validity.valid) {
             if (!input.hidden) input.focus();
             return false;
@@ -49,6 +50,9 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
         if (!failed) error.textContent = overlayWarning();
         refreshField();
         return true;
+    }, (target, field, value) => {
+        if (dirty || failed || pending) return;
+        request({ kind: 'syntax', target, field, value });
     });
 
     function overlayWarning() {
@@ -60,7 +64,7 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
 
     function refreshField() {
         document.getElementById('origin')!.textContent = committed ? 'Overridden' : 'Inherited';
-        reset.disabled = historyPending || failed || !committed;
+        reset.disabled = pending || failed || !committed;
         summary.textContent = input.value || 'Inherited';
     }
 
@@ -69,6 +73,7 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
         const warning = numericError || overlayWarning();
         input.setCustomValidity(dirty ? warning : '');
         const valid = !dirty || input.validity.valid;
+        sample.syntax.actions.disabled = pending || failed || !valid;
         input.setAttribute('aria-invalid', String(!valid));
         error.textContent = warning || (valid ? '' : 'Enter # followed by 3, 4, 6 or 8 hex digits. Escape cancels.');
         sample.preview(target, valid ? input.value : committed);
@@ -77,12 +82,16 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
     }
 
     function navigate(button: HTMLButtonElement) {
-        if (button.disabled || dirty || failed || historyPending) return;
-        historyPending = saving = true;
+        if (button.disabled || dirty || failed || pending) return;
+        request({ kind: button.id });
+    }
+
+    function request(message: object) {
+        pending = saving = true;
         input.readOnly = mix.controls.disabled = true;
         undo.disabled = redo.disabled = true;
         const base = revision++;
-        host.postMessage({ kind: button.id, session, base, id: revision });
+        host.postMessage({ ...message, session, base, id: revision });
         preview();
     }
 
@@ -103,7 +112,8 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
         committed = value;
         saving = true;
         const base = revision++;
-        host.postMessage({ kind: 'edit', session, target, base, id: revision, value: value || null });
+        const kind = sample.syntax.isRule(target) ? 'syntax' : 'edit';
+        host.postMessage({ kind, session, target, base, id: revision, field: 'foreground', value: value || null });
     }
 
     reset.onclick = () => {
@@ -160,12 +170,13 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
         if (session && session !== data.session && !reloaded) return;
         if (!session || reloaded) {
             result.textContent = '';
-            historyPending = failed = dirty = saving = false;
+            pending = failed = dirty = saving = false;
             session = data.session;
             revision = data.id;
+            sample.syntax.load(data.rules ?? []);
             sample.load(data.colors ?? { 'editor.background': data.value }, data.target ?? 'editor.background');
             input.disabled = false;
-            document.getElementById('search')!.focus();
+            document.getElementById(sample.syntax.isRule(target) ? 'syntaxMode' : 'search')!.focus();
         }
         if (data.recent && data.id === revision) mix.swatches(data.recent);
         if (['exported', 'exportFailed', 'actionFailed', 'copied'].includes(data.kind)) {
@@ -185,10 +196,10 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
                 input.value = committed = data.value;
             }
             failed = true;
-            historyPending = false;
+            pending = false;
             undo.disabled = redo.disabled = true;
             reset.disabled = true;
-            mix.controls.disabled = true;
+            sample.syntax.actions.disabled = mix.controls.disabled = true;
             input.readOnly = true;
             status.value = readonly ? 'Read-only' : 'Not saved';
             error.textContent = readonly ? 'Another window may be editing this theme. Reload to check write access.'
@@ -203,7 +214,7 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
             retry.dataset.action = data.kind === 'draft' ? 'recover' : 'retry';
             retry.textContent = data.kind === 'draft' ? 'Recover' : 'Retry';
             document.getElementById('comparison')!.textContent =
-                readonly ? '' : (data.disk === undefined ? '' : 'On disk: ' + data.disk + ' · ') + 'Draft: ' + (data.value || 'Inherited') + ' (' + (data.target ?? target) + ')';
+                readonly ? '' : (data.disk === undefined ? '' : 'On disk: ' + data.disk + ' · ') + 'Draft: ' + (data.draft || data.value || 'Inherited') + ' (' + (data.target ?? target) + ')';
             sample.preview(data.target ?? 'editor.background', data.value);
             return;
         }
@@ -211,9 +222,10 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
         if (data.kind !== 'saved' && data.kind !== 'accepted') return;
         undo.disabled = !data.canUndo;
         redo.disabled = !data.canRedo;
-        if (historyPending) {
-            historyPending = false;
+        if (pending) {
+            pending = false;
             input.readOnly = mix.controls.disabled = false;
+            if (data.rules) sample.syntax.load(data.rules);
             sample.restore(data.target, data.value);
         }
         if (data.kind === 'saved') {

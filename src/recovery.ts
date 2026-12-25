@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
+import { describeRule, ruleIndex } from './rules';
 import { validColorId } from './catalog';
 import { Conflict, filename, persist, read, readBase, serialize, stage, Theme, validate } from './library';
 
@@ -34,7 +35,8 @@ export class Recovery {
             const draft: Draft = JSON.parse(await fs.readFile(path, 'utf8'));
             validate(draft.theme, file);
             draft.target ??= 'editor.background';
-            if (!validColorId(draft.target)) throw new Error('Invalid recovery target.');
+            const index = ruleIndex(draft.target);
+            if (!validColorId(draft.target) && (index < 0 || index >= Math.max(1, draft.theme.tokenColors?.length ?? 0))) throw new Error('Invalid recovery target.');
             if (draft.candidate !== fingerprint(serialize(draft.theme)) || !Number.isSafeInteger(draft.revision)) {
                 throw new Error('Invalid recovery snapshot.');
             }
@@ -83,7 +85,7 @@ export class Recovery {
         const base = fingerprint(disk.bytes);
         if (draft && draft.candidate === base) await this.clear(file);
         else if (draft) {
-            return { ...draft, memoryOnly, disk: disk.theme.colors?.[draft.target] ?? 'Inherited', conflict: draft.base !== base };
+            return { ...draft, memoryOnly, disk: describeRule(disk.theme, draft.target) ?? disk.theme.colors?.[draft.target] ?? 'Inherited', conflict: draft.base !== base };
         }
         return { theme: disk.theme, target: 'editor.background', base, revision: 0, disk: undefined, conflict: false, memoryOnly: false };
     }

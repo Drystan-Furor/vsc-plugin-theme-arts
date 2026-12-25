@@ -1,12 +1,19 @@
+import { validateRules } from './validation';
 import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import { join } from 'node:path';
+
+export interface TextMateRule {
+    name?: string;
+    scope?: string | string[];
+    settings: { foreground?: string; fontStyle?: string };
+}
 
 export interface Theme {
     name: string;
     type: 'light' | 'dark';
     colors?: Record<string, string>;
-    tokenColors?: unknown[];
+    tokenColors?: TextMateRule[];
     semanticTokenColors?: Record<string, unknown>;
 }
 
@@ -64,9 +71,10 @@ export function validate(theme: Theme, file: string) {
     if (filename(theme.name) !== file || !['light', 'dark'].includes(theme.type)
         || ('colors' in theme && (!theme.colors || typeof theme.colors !== 'object' || Array.isArray(theme.colors)
             || !Object.values(theme.colors).every(value => typeof value === 'string')))
-        || ('tokenColors' in theme && !Array.isArray(theme.tokenColors)) || 'include' in theme) {
+        || 'include' in theme) {
         throw new Error('Invalid managed theme.');
     }
+    if ('tokenColors' in theme) validateRules(theme.tokenColors);
 }
 
 export async function list(dir: string): Promise<Theme[]> {

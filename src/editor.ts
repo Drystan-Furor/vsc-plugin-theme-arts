@@ -9,6 +9,7 @@ import { memoryWarning, Recovery } from './recovery';
 import { areas, customId, overlays, validColorId } from './catalog';
 import { workbench } from './workbench';
 import { ColorHistory } from './history';
+import { changeRule, describeRule, foreground, ruleIndex } from './rules';
 import { styles } from './styles';
 
 function hexColor(value: unknown) {
@@ -47,20 +48,24 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
         return state?.get<string[]>('recentColors', []) ?? [];
     }
 
-    function send(kind: string, id: number, detail?: string, previousSession?: string, snapshot = false) {
+    function send(kind: string, id: number, detail?: string, previousSession?: string, snapshot?: 'all' | 'rules') {
         if (!closed) void panel.webview.postMessage({
             kind, session, previousSession, id, failure, detail, disk: recovering ? initial.disk : undefined,
             canUndo: !!writer && !failure && history.canUndo,
             canRedo: !!writer && !failure && history.canRedo,
             recent: kind === 'accepted' ? undefined : recent(),
-            target, value: theme.colors?.[target] ?? '',
-            colors: snapshot
+            target, value: foreground(theme, target) ?? '',
+            draft: failure ? describeRule(theme, target) : undefined,
+            rules: snapshot ? (theme.tokenColors ?? []).map(({ name, scope, settings }) => ({
+                name, scope, settings: { foreground: settings.foreground, fontStyle: settings.fontStyle }
+            })) : undefined,
+            colors: snapshot === 'all'
                 ? Object.fromEntries(Object.entries(theme.colors ?? {}).filter(([key]) => validColorId(key)))
                 : undefined
         });
     }
 
-    function enqueue() {
+    function enqueue(remember = true) {
         const candidate = theme;
         const id = revision;
         const key = target;
@@ -71,7 +76,7 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
                 await writer.check();
                 base = await recovery.save(candidate, base, id, key);
                 verified = id;
-                const color = candidate.colors?.[key];
+                const color = remember && foreground(candidate, key);
                 if (state && color && recent()[0] !== color) {
                     const next = [color, ...recent().filter(item => item !== color)].slice(0, 6);
                     try {
@@ -147,7 +152,7 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
     function ready(previousSession?: string) {
         const kind = !writer ? 'readonly' : conflict ? 'conflict' : recovering ? 'draft'
             : failure ? 'failed' : verified === revision ? 'saved' : 'accepted';
-        send(kind, revision, undefined, previousSession, true);
+        send(kind, revision, undefined, previousSession, 'all');
     }
 
     const listener = panel.webview.onDidReceiveMessage(message => {
@@ -170,14 +175,20 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
             failure = '';
             return enqueue();
         }
-        if (!['edit', 'undo', 'redo'].includes(message.kind)) return;
+        if (!['edit', 'syntax', 'undo', 'redo'].includes(message.kind)) return;
         const { id, base } = message;
         if (failure) return send('failed', revision);
         if (Number.isSafeInteger(id) && id > 0 && id <= revision) {
             return send(id <= verified ? 'saved' : 'accepted', id);
         }
         if (id !== revision + 1 || base !== revision) return send('rejected', revision);
-        if (message.kind === 'edit') {
+        if (message.kind === 'syntax') {
+            const index = ruleIndex(message.target);
+            const value = message.field === 'foreground' && message.value !== null ? hexColor(message.value) : message.value;
+            const rule = changeRule(theme, index, message.field, value);
+            if (rule === undefined) return send('rejected', revision);
+            ({ theme, target } = history.syntax(theme, index, rule ?? undefined));
+        } else if (message.kind === 'edit') {
             const key = message.target ?? 'editor.background';
             const value = hexColor(message.value);
             const reset = message.value === null;
@@ -192,8 +203,9 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
             ({ theme, target } = change);
         }
         revision = id;
-        send('accepted', id);
-        return enqueue();
+        const colorEdit = message.kind === 'syntax' && message.field === 'foreground';
+        send('accepted', id, undefined, undefined, !colorEdit && ruleIndex(target) >= 0 ? 'rules' : undefined);
+        return enqueue(message.kind !== 'syntax' || colorEdit);
     });
     panel.onDidDispose(() => {
         closed = true;
@@ -210,7 +222,7 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
 
 function render(name: string, type: string) {
     const nonce = randomUUID();
-    const script = ['search.js', 'contrast.js', 'inspector.js', 'mixer.js', 'webview.js'].map(file => readFileSync(join(__dirname, file), 'utf8')).join('\n');
+    const script = ['search.js', 'contrast.js', 'syntax.js', 'inspector.js', 'mixer.js', 'webview.js'].map(file => readFileSync(join(__dirname, file), 'utf8')).join('\n');
     function channel(id: string, label: string, max: number) {
         return `<div class="channel">
             <label for="${id}">${label}</label>
@@ -237,6 +249,35 @@ ${styles}
 <output aria-live="polite" tabindex="0">Loading…</output></header>
 <main>
 <aside aria-label="Color inspector">
+<div class="modes" role="group" aria-label="Theme section">
+    <button id="workbenchMode" aria-pressed="true">Workbench</button>
+    <button id="syntaxMode" aria-pressed="false">Syntax</button>
+</div>
+<div id="syntax" hidden>
+    <label for="rules">TextMate rules</label>
+    <select id="rules"></select>
+    <div id="scopeLabel"></div>
+    <fieldset id="ruleActions">
+        <form class="field" id="newRule">
+            <input id="scope" aria-label="New scope" placeholder="Scope, e.g. comment" required>
+            <button id="addRule">Add rule</button>
+        </form>
+        <div id="font">
+            <div class="filters" role="group" aria-label="Font style">
+                ${['Bold', 'Italic', 'Underline', 'Strikethrough'].map(flag =>
+                    `<label><input type="checkbox" value="${flag.toLowerCase()}">${flag}</label>`).join('')}
+            </div>
+            <div id="styleLabel"></div>
+            <div class="filters">
+                <button id="inheritStyle">Inherit style</button>
+                <button id="plainStyle">Plain</button>
+                <button id="removeRule">Remove rule</button>
+            </div>
+        </div>
+    </fieldset>
+    <small>Approximate preview · simple scopes only</small>
+    <div id="ruleSample">Sample text</div>
+</div>
 <div id="catalog" data-areas='${JSON.stringify(areas)}' data-custom="${customId.source}" data-overlays="${overlays.join(' ')}">
     <label for="search">Workbench colors</label>
     <input id="search" type="search" placeholder="Search by name or ID" autocomplete="off" aria-controls="matches">
@@ -246,6 +287,7 @@ ${styles}
     </div>
     <div id="matches"></div>
 </div>
+<div id="colorEditor">
 <h2 id="label">Editor background</h2>
 <div id="origin"></div>
 <div id="roles" aria-label="Color roles"></div>
@@ -273,6 +315,7 @@ ${styles}
     <div id="recent" hidden><span>Recent colors</span><div id="swatches"></div></div>
 </fieldset>
 <div id="hint">Release, press Enter or leave the field to save. Escape cancels.</div>
+</div>
 <div id="error" role="alert"></div>
 <span id="announcement" role="status"></span>
 <section hidden aria-label="Unsaved changes">

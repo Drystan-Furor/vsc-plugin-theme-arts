@@ -1,3 +1,4 @@
+import { color, object, style, validateRules } from './validation';
 import { printParseErrorCode, visit } from 'jsonc-parser';
 import { readJsonBytes, Theme } from './library';
 
@@ -41,29 +42,6 @@ function parse(text: string): unknown {
     return JSON.parse(text);
 }
 
-function object(value: unknown, path: string): asserts value is Record<string, unknown> {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(path + ' must be an object.');
-}
-
-function color(value: unknown, path: string) {
-    if (typeof value !== 'string' || !/^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(value)) {
-        throw new Error(path + ' must be a HEX color.');
-    }
-}
-
-function style(value: unknown, path: string) {
-    object(value, path);
-    for (const key of ['foreground', 'background']) {
-        if (key in value) color(value[key], path + '.' + key);
-    }
-    if ('fontStyle' in value && typeof value.fontStyle !== 'string') {
-        throw new Error(path + '.fontStyle must be a string.');
-    }
-    for (const key of ['bold', 'italic', 'underline', 'strikethrough']) {
-        if (key in value && typeof value[key] !== 'boolean') throw new Error(path + '.' + key + ' must be boolean.');
-    }
-}
-
 export async function readImport(path: string) {
     const bytes = await readJsonBytes(path);
     const data = parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
@@ -77,19 +55,7 @@ export async function readImport(path: string) {
         object(data.colors, 'colors');
         for (const [id, value] of Object.entries(data.colors)) color(value, 'colors.' + id);
     }
-    if ('tokenColors' in data) {
-        if (!Array.isArray(data.tokenColors)) throw new Error('tokenColors must be an array, not a file reference.');
-        data.tokenColors.forEach((rule, index) => {
-            const path = 'tokenColors[' + index + ']';
-            object(rule, path);
-            if ('name' in rule && typeof rule.name !== 'string') throw new Error(path + '.name must be a string.');
-            if ('scope' in rule && typeof rule.scope !== 'string' &&
-                !(Array.isArray(rule.scope) && rule.scope.every(item => typeof item === 'string'))) {
-                throw new Error(path + '.scope must be a string or array of strings.');
-            }
-            style(rule.settings, path + '.settings');
-        });
-    }
+    if ('tokenColors' in data) validateRules(data.tokenColors);
     if ('semanticHighlighting' in data && typeof data.semanticHighlighting !== 'boolean') {
         throw new Error('semanticHighlighting must be boolean.');
     }
