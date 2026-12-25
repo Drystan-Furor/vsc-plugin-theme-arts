@@ -1,4 +1,4 @@
-import { color, object, style, validateRules } from './validation';
+import { color, object, validateSemantic, validateRules } from './validation';
 import { printParseErrorCode, visit } from 'jsonc-parser';
 import { readJsonBytes, Theme } from './library';
 
@@ -56,16 +56,6 @@ export async function readImport(path: string) {
         for (const [id, value] of Object.entries(data.colors)) color(value, 'colors.' + id);
     }
     if ('tokenColors' in data) validateRules(data.tokenColors);
-    if ('semanticHighlighting' in data && typeof data.semanticHighlighting !== 'boolean') {
-        throw new Error('semanticHighlighting must be boolean.');
-    }
-    if ('semanticTokenColors' in data) {
-        object(data.semanticTokenColors, 'semanticTokenColors');
-        for (const [id, value] of Object.entries(data.semanticTokenColors)) {
-            const path = 'semanticTokenColors.' + id;
-            if (typeof value === 'string') color(value, path);
-            else style(value, path);
-        }
-    }
+    validateSemantic(data);
     return data as Partial<Theme>;
 }

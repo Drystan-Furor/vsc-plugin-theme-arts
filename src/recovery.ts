@@ -1,3 +1,4 @@
+import { selectorOf } from './semanticRules';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
@@ -36,7 +37,8 @@ export class Recovery {
             validate(draft.theme, file);
             draft.target ??= 'editor.background';
             const index = ruleIndex(draft.target);
-            if (!validColorId(draft.target) && (index < 0 || index >= Math.max(1, draft.theme.tokenColors?.length ?? 0))) throw new Error('Invalid recovery target.');
+            if (!validColorId(draft.target) && selectorOf(draft.target) === undefined
+                && (index < 0 || index >= Math.max(1, draft.theme.tokenColors?.length ?? 0))) throw new Error('Invalid recovery target.');
             if (draft.candidate !== fingerprint(serialize(draft.theme)) || !Number.isSafeInteger(draft.revision)) {
                 throw new Error('Invalid recovery snapshot.');
             }

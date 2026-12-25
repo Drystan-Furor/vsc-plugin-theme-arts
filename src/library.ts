@@ -1,4 +1,4 @@
-import { validateRules } from './validation';
+import { validateRules, validateSemantic } from './validation';
 import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import { join } from 'node:path';
@@ -9,12 +9,22 @@ export interface TextMateRule {
     settings: { foreground?: string; fontStyle?: string };
 }
 
+export interface SemanticStyle {
+    foreground?: string;
+    fontStyle?: string;
+    bold?: boolean;
+    italic?: boolean;
+    underline?: boolean;
+    strikethrough?: boolean;
+}
+
 export interface Theme {
     name: string;
     type: 'light' | 'dark';
     colors?: Record<string, string>;
     tokenColors?: TextMateRule[];
-    semanticTokenColors?: Record<string, unknown>;
+    semanticHighlighting?: boolean;
+    semanticTokenColors?: Record<string, string | SemanticStyle>;
 }
 
 export function filename(name: string) {
@@ -74,6 +84,7 @@ export function validate(theme: Theme, file: string) {
         || 'include' in theme) {
         throw new Error('Invalid managed theme.');
     }
+    validateSemantic(theme);
     if ('tokenColors' in theme) validateRules(theme.tokenColors);
 }
 

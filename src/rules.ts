@@ -1,3 +1,4 @@
+import { selectorOf } from './semanticRules';
 import type { Theme } from './library';
 
 export function ruleIndex(target: string) {
@@ -6,12 +7,22 @@ export function ruleIndex(target: string) {
 }
 
 export function foreground(theme: Theme, target: string) {
+    const selector = selectorOf(target);
+    if (selector !== undefined) {
+        const style = theme.semanticTokenColors?.[selector];
+        return typeof style === 'string' ? style : style?.foreground;
+    }
     const index = ruleIndex(target);
     return index < 0 ? theme.colors?.[target] : theme.tokenColors?.[index]?.settings.foreground;
 }
 
 export function describeRule(theme: Theme, target: string) {
     const index = ruleIndex(target);
+    const selector = selectorOf(target);
+    if (selector !== undefined) {
+        return 'Highlighting ' + (theme.semanticHighlighting ?? 'inherited') + ' · ' +
+            (JSON.stringify(theme.semanticTokenColors?.[selector]) ?? 'No selector');
+    }
     if (index < 0) return;
     const rules = theme.tokenColors ?? [];
     const rule = rules[index];

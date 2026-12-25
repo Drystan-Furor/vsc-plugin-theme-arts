@@ -1,6 +1,12 @@
 import type { TextMateRule, Theme } from './library';
 
+type Semantic = Pick<Theme, 'semanticHighlighting' | 'semanticTokenColors'>;
+
 type Change = {
+    target: string;
+    before: Semantic;
+    after: Semantic;
+} | {
     index: number;
     before?: TextMateRule;
     after?: TextMateRule;
@@ -36,11 +42,27 @@ export class ColorHistory {
         return spliceRule(theme, index, before, after);
     }
 
+    semantic(theme: Theme, next: Theme, target: string) {
+        const snapshot = ({ semanticHighlighting, semanticTokenColors }: Theme) => ({ semanticHighlighting, semanticTokenColors });
+        const before = snapshot(theme);
+        const after = snapshot(next);
+        if (JSON.stringify(before) !== JSON.stringify(after)) {
+            this.past.push({ target, before, after });
+            this.future = [];
+        }
+    }
+
     move(theme: Theme, direction: 'undo' | 'redo') {
         const undo = direction === 'undo';
         const change = (undo ? this.past : this.future).pop();
         if (!change) return;
         (undo ? this.future : this.past).push(change);
+        if ('target' in change) {
+            const next = { ...theme, ...(undo ? change.before : change.after) };
+            if (next.semanticHighlighting === undefined) delete next.semanticHighlighting;
+            if (next.semanticTokenColors === undefined) delete next.semanticTokenColors;
+            return { theme: next, target: change.target };
+        }
         if ('index' in change) {
             const { index, before, after } = change;
             const result = undo ? spliceRule(theme, index, after, before) : spliceRule(theme, index, before, after);

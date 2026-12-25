@@ -84,7 +84,7 @@ export function workbench(dark: boolean) {
   <em>return</em> <span data-bg="editor.selectionBackground" data-fg="editor.selectionForeground">tone.hex</span>
 }
 
-<u>paint</u>({ hex: <q>'#7289da'</q> })
+<em>const</em> <var>blue</var> = <q>'#7289da'</q>
 <u>paint</u>({ hex: <span class="diagnostic" data-fg="editorError.foreground">42</span> })</pre>
             <button class="scroll" data-bg="scrollbarSlider.background" aria-label="Scrollbar"></button>
             <div class="overlay" id="searchBox" hidden><button data-bg="input.background" data-fg="input.foreground">tone　　 1 of 2</button><button data-bg="button.background" data-fg="button.foreground">Find</button></div>

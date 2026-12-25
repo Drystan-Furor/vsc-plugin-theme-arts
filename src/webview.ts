@@ -41,22 +41,29 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
             return false;
         }
         target = id;
+        mix.opaque(semantic.isSemantic(id));
         input.setAttribute('aria-label', id + ' HEX');
         input.value = committed = sample.get(id) || '';
         mix.load(committed || sample.fallback(id));
         mix.remember();
         input.setCustomValidity('');
         input.setAttribute('aria-invalid', 'false');
-        if (!failed) error.textContent = overlayWarning();
+        if (!failed) error.textContent = colorWarning();
         refreshField();
         return true;
     }, (target, field, value) => {
         if (dirty || failed || pending) return;
-        request({ kind: 'syntax', target, field, value });
+        request({ kind: semantic.isSemantic(target) ? 'semantic' : 'syntax', target, field, value });
     });
 
-    function overlayWarning() {
+    const semantic = sample.syntax.semantic;
+
+    function colorWarning() {
         const hex = input.value.toLowerCase();
+        if (semantic.isSemantic(target) &&
+            ((hex.length === 5 && !hex.endsWith('f')) || (hex.length === 9 && !hex.endsWith('ff')))) {
+            return 'Semantic foregrounds must be opaque. Use #RGB or #RRGGBB.';
+        }
         if (!sample.overlay(target) || !hex || input.validity.patternMismatch) return '';
         if ((hex.length === 5 && !hex.endsWith('f')) || (hex.length === 9 && !hex.endsWith('ff'))) return '';
         return 'Use a transparent overlay so the text remains visible. Include an alpha below FF.';
@@ -70,10 +77,10 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
 
     function preview() {
         refreshField();
-        const warning = numericError || overlayWarning();
+        const warning = numericError || colorWarning();
         input.setCustomValidity(dirty ? warning : '');
         const valid = !dirty || input.validity.valid;
-        sample.syntax.actions.disabled = pending || failed || !valid;
+        semantic.actions.disabled = sample.syntax.actions.disabled = pending || failed || !valid;
         input.setAttribute('aria-invalid', String(!valid));
         error.textContent = warning || (valid ? '' : 'Enter # followed by 3, 4, 6 or 8 hex digits. Escape cancels.');
         sample.preview(target, valid ? input.value : committed);
@@ -112,7 +119,7 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
         committed = value;
         saving = true;
         const base = revision++;
-        const kind = sample.syntax.isRule(target) ? 'syntax' : 'edit';
+        const kind = semantic.isSemantic(target) ? 'semantic' : sample.syntax.isRule(target) ? 'syntax' : 'edit';
         host.postMessage({ kind, session, target, base, id: revision, field: 'foreground', value: value || null });
     }
 
@@ -174,9 +181,11 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
             session = data.session;
             revision = data.id;
             sample.syntax.load(data.rules ?? []);
+            sample.syntax.loadSemantic(data.semantic ?? { colors: {} });
             sample.load(data.colors ?? { 'editor.background': data.value }, data.target ?? 'editor.background');
             input.disabled = false;
-            document.getElementById(sample.syntax.isRule(target) ? 'syntaxMode' : 'search')!.focus();
+            const focus = semantic.isSemantic(target) ? 'semanticMode' : sample.syntax.isRule(target) ? 'syntaxMode' : 'search';
+            document.getElementById(focus)!.focus();
         }
         if (data.recent && data.id === revision) mix.swatches(data.recent);
         if (['exported', 'exportFailed', 'actionFailed', 'copied'].includes(data.kind)) {
@@ -199,7 +208,7 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
             pending = false;
             undo.disabled = redo.disabled = true;
             reset.disabled = true;
-            sample.syntax.actions.disabled = mix.controls.disabled = true;
+            semantic.actions.disabled = sample.syntax.actions.disabled = mix.controls.disabled = true;
             input.readOnly = true;
             status.value = readonly ? 'Read-only' : 'Not saved';
             error.textContent = readonly ? 'Another window may be editing this theme. Reload to check write access.'
@@ -226,6 +235,7 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
             pending = false;
             input.readOnly = mix.controls.disabled = false;
             if (data.rules) sample.syntax.load(data.rules);
+            if (data.semantic) sample.syntax.loadSemantic(data.semantic);
             sample.restore(data.target, data.value);
         }
         if (data.kind === 'saved') {

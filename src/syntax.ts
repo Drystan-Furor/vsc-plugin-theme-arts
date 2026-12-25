@@ -1,6 +1,7 @@
 type Rule = import('./library').TextMateRule;
 
-function syntaxInspector(choose: (id: string) => boolean, edit: (target: string, field: string, value?: string | null) => void) {
+function syntaxInspector(choose: (id: string) => boolean, edit: TokenEdit) {
+    const semantic = semanticInspector(choose, edit);
     const panel = document.getElementById('syntax')!;
     const list = document.querySelector<HTMLSelectElement>('#rules')!;
     const scope = document.querySelector<HTMLInputElement>('#scope')!;
@@ -15,15 +16,16 @@ function syntaxInspector(choose: (id: string) => boolean, edit: (target: string,
     let rules: Rule[] = [];
     let last = 'editor.background';
     const scopes: Record<string, string> = {
-        I: 'comment.line.double-slash.ts', EM: 'keyword.control.ts', STRONG: 'entity.name.type.ts',
+        VAR: 'variable.other.constant.ts', I: 'comment.line.double-slash.ts', EM: 'keyword.control.ts', STRONG: 'entity.name.type.ts',
         U: 'entity.name.function.ts', Q: 'string.quoted.single.ts'
     };
-    const tokens = Array.from(document.querySelectorAll<HTMLElement>('pre i,pre em,pre strong,pre u,pre q'));
+    const tokens = Array.from(document.querySelectorAll<HTMLElement>('pre var,pre i,pre em,pre strong,pre u,pre q'));
     const matches = new Map<string, number[]>();
     for (const token of tokens) {
         const name = scopes[token.tagName];
         token.onclick = event => {
             event.stopPropagation();
+            if (semantic.active) return semantic.inspect(token.tagName);
             const hits = matches.get(name)!;
             const selected = hits[hits.length - 1];
             if (choose(key(selected ?? Math.max(0, list.selectedIndex)))) {
@@ -61,6 +63,7 @@ function syntaxInspector(choose: (id: string) => boolean, edit: (target: string,
                 if (foreground !== undefined) settings.foreground = foreground;
                 if (fontStyle !== undefined) settings.fontStyle = fontStyle;
             }
+            semantic.apply(token.tagName, settings);
             paint(token, settings);
         }
         paint(sample, rules[list.selectedIndex]?.settings ?? {});
@@ -88,7 +91,12 @@ function syntaxInspector(choose: (id: string) => boolean, edit: (target: string,
     };
 
     return {
-        isRule, actions,
+        semantic, actions,
+        isRule(id: string) { return isRule(id) || semantic.isSemantic(id); },
+        loadSemantic(values: SemanticData) {
+            semantic.load(values);
+            render();
+        },
         load(values: Rule[]) {
             rules = values;
             list.replaceChildren();
@@ -109,10 +117,13 @@ function syntaxInspector(choose: (id: string) => boolean, edit: (target: string,
         },
         select(id: string) {
             const active = isRule(id);
+            semantic.select(id, scopes, matches);
             panel.hidden = !active;
+            const editing = active || semantic.active;
             syntax.setAttribute('aria-pressed', String(active));
-            workbench.setAttribute('aria-pressed', String(!active));
-            for (const name of ['catalog', 'contrast', 'roles']) document.getElementById(name)!.hidden = active;
+            workbench.setAttribute('aria-pressed', String(!editing));
+            for (const name of ['catalog', 'contrast', 'roles']) document.getElementById(name)!.hidden = editing;
+            if (semantic.active) return;
             document.getElementById('colorEditor')!.hidden = active && !rules.length;
             if (!active) {
                 last = id;
@@ -132,8 +143,12 @@ function syntaxInspector(choose: (id: string) => boolean, edit: (target: string,
             for (const flag of flags) flag.checked = words.includes(flag.value);
             paint(sample, rule?.settings ?? {});
         },
-        get(id: string) { return rules[index(id)]?.settings.foreground; },
+        get(id: string) { return semantic.isSemantic(id) ? semantic.get(id) : rules[index(id)]?.settings.foreground; },
         preview(id: string, color: string) {
+            if (semantic.isSemantic(id)) {
+                semantic.preview(id, color);
+                return render();
+            }
             const rule = rules[index(id)];
             if (!rule) return;
             if (color) rule.settings.foreground = color;

@@ -7,6 +7,7 @@ function colorMixer(hex: HTMLInputElement, update: (value: string, error?: strin
     const wheel = document.getElementById('wheel')!;
     const pad = document.getElementById('pad')!;
     const fields = Array.from(controls.querySelectorAll('input'));
+    const opacity = document.getElementById('opacity')!.closest<HTMLElement>('.channel')!;
     let bytes = [0, 0, 0, 255];
     let hue = 0, saturation = 0, brightness = 0;
     let savedHue = 0;
@@ -45,7 +46,7 @@ function colorMixer(hex: HTMLInputElement, update: (value: string, error?: strin
     }
 
     function format() {
-        return '#' + bytes.slice(0, bytes[3] === 255 ? 3 : 4).map(n => n.toString(16).padStart(2, '0')).join('');
+        return '#' + bytes.slice(0, opacity.hidden || bytes[3] === 255 ? 3 : 4).map(n => n.toString(16).padStart(2, '0')).join('');
     }
 
     function draw(active?: HTMLInputElement) {
@@ -190,7 +191,7 @@ function colorMixer(hex: HTMLInputElement, update: (value: string, error?: strin
             button.style.setProperty('--swatch', value);
             button.onclick = () => {
                 load(value);
-                update(value);
+                update(opacity.hidden ? format() : value);
                 commit();
             };
             row.append(button);
@@ -200,6 +201,10 @@ function colorMixer(hex: HTMLInputElement, update: (value: string, error?: strin
 
     return {
         controls, load, swatches,
+        opaque(value: boolean) {
+            opacity.hidden = value;
+            for (const field of opacity.querySelectorAll('input')) field.disabled = value;
+        },
         remember() { savedHue = hue; },
         restore(value: string) {
             hue = savedHue;

@@ -34,3 +34,17 @@ export function validateRules(rules: unknown) {
         style(rule.settings, path + '.settings');
     });
 }
+
+export function validateSemantic(data: object) {
+    if ('semanticHighlighting' in data && typeof data.semanticHighlighting !== 'boolean') {
+        throw new Error('semanticHighlighting must be boolean.');
+    }
+    if ('semanticTokenColors' in data) {
+        object(data.semanticTokenColors, 'semanticTokenColors');
+        for (const [id, value] of Object.entries(data.semanticTokenColors)) {
+            const path = 'semanticTokenColors.' + id;
+            if (typeof value === 'string') color(value, path);
+            else style(value, path);
+        }
+    }
+}

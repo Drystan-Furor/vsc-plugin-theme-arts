@@ -144,8 +144,8 @@ function inspector(select: (id: string) => boolean, edit: Parameters<typeof synt
         selected?.classList.add('selected');
         if (syntax.isRule(id)) {
             noSample.hidden = locateButton.hidden = true;
-            caption.textContent = 'TextMate · approximate preview';
-            document.getElementById('label')!.textContent = 'Syntax foreground';
+            caption.textContent = syntax.semantic.active ? 'Semantic · sample preview' : 'TextMate · approximate preview';
+            document.getElementById('label')!.textContent = syntax.semantic.active ? 'Semantic foreground' : 'Syntax foreground';
             return true;
         }
         noSample.hidden = !!selected;

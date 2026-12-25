@@ -1,3 +1,4 @@
+import { changeSemantic, selectorOf, selectorPattern } from './semanticRules';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -48,7 +49,7 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
         return state?.get<string[]>('recentColors', []) ?? [];
     }
 
-    function send(kind: string, id: number, detail?: string, previousSession?: string, snapshot?: 'all' | 'rules') {
+    function send(kind: string, id: number, detail?: string, previousSession?: string, snapshot?: 'all' | 'rules' | 'semantic') {
         if (!closed) void panel.webview.postMessage({
             kind, session, previousSession, id, failure, detail, disk: recovering ? initial.disk : undefined,
             canUndo: !!writer && !failure && history.canUndo,
@@ -56,7 +57,10 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
             recent: kind === 'accepted' ? undefined : recent(),
             target, value: foreground(theme, target) ?? '',
             draft: failure ? describeRule(theme, target) : undefined,
-            rules: snapshot ? (theme.tokenColors ?? []).map(({ name, scope, settings }) => ({
+            semantic: snapshot === 'all' || snapshot === 'semantic' ? {
+                enabled: theme.semanticHighlighting, colors: theme.semanticTokenColors ?? {}
+            } : undefined,
+            rules: snapshot === 'all' || snapshot === 'rules' ? (theme.tokenColors ?? []).map(({ name, scope, settings }) => ({
                 name, scope, settings: { foreground: settings.foreground, fontStyle: settings.fontStyle }
             })) : undefined,
             colors: snapshot === 'all'
@@ -175,16 +179,23 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
             failure = '';
             return enqueue();
         }
-        if (!['edit', 'syntax', 'undo', 'redo'].includes(message.kind)) return;
+        if (!['edit', 'syntax', 'semantic', 'undo', 'redo'].includes(message.kind)) return;
         const { id, base } = message;
         if (failure) return send('failed', revision);
         if (Number.isSafeInteger(id) && id > 0 && id <= revision) {
             return send(id <= verified ? 'saved' : 'accepted', id);
         }
         if (id !== revision + 1 || base !== revision) return send('rejected', revision);
-        if (message.kind === 'syntax') {
+        const colorEdit = (message.kind === 'syntax' || message.kind === 'semantic') && message.field === 'foreground';
+        const value = colorEdit && message.value !== null ? hexColor(message.value) : message.value;
+        if (message.kind === 'semantic') {
+            const next = changeSemantic(theme, message.target, message.field, value);
+            if (!next) return send('rejected', revision);
+            target = message.target;
+            history.semantic(theme, next, target);
+            theme = next;
+        } else if (message.kind === 'syntax') {
             const index = ruleIndex(message.target);
-            const value = message.field === 'foreground' && message.value !== null ? hexColor(message.value) : message.value;
             const rule = changeRule(theme, index, message.field, value);
             if (rule === undefined) return send('rejected', revision);
             ({ theme, target } = history.syntax(theme, index, rule ?? undefined));
@@ -203,9 +214,9 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
             ({ theme, target } = change);
         }
         revision = id;
-        const colorEdit = message.kind === 'syntax' && message.field === 'foreground';
-        send('accepted', id, undefined, undefined, !colorEdit && ruleIndex(target) >= 0 ? 'rules' : undefined);
-        return enqueue(message.kind !== 'syntax' || colorEdit);
+        const snapshot = selectorOf(target) !== undefined ? 'semantic' : ruleIndex(target) >= 0 ? 'rules' : undefined;
+        send('accepted', id, undefined, undefined, colorEdit ? undefined : snapshot);
+        return enqueue(!snapshot || colorEdit);
     });
     panel.onDidDispose(() => {
         closed = true;
@@ -222,7 +233,12 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
 
 function render(name: string, type: string) {
     const nonce = randomUUID();
-    const script = ['search.js', 'contrast.js', 'syntax.js', 'inspector.js', 'mixer.js', 'webview.js'].map(file => readFileSync(join(__dirname, file), 'utf8')).join('\n');
+    const script = ['search.js', 'contrast.js', 'semantic.js', 'syntax.js', 'inspector.js', 'mixer.js', 'webview.js'].map(file => readFileSync(join(__dirname, file), 'utf8')).join('\n');
+    function triState(id: string, label: string) {
+        return `<label>${label}<select id="${id}">
+            <option value="">Inherit</option><option value="true">On</option><option value="false">Off</option>
+        </select></label>`;
+    }
     function channel(id: string, label: string, max: number) {
         return `<div class="channel">
             <label for="${id}">${label}</label>
@@ -252,6 +268,26 @@ ${styles}
 <div class="modes" role="group" aria-label="Theme section">
     <button id="workbenchMode" aria-pressed="true">Workbench</button>
     <button id="syntaxMode" aria-pressed="false">Syntax</button>
+    <button id="semanticMode" aria-pressed="false">Semantic</button>
+</div>
+<div id="semantic" hidden>
+    <fieldset id="semanticActions">
+        ${triState('highlighting', 'Semantic highlighting')}
+        <label for="selectors">Semantic selector</label>
+        <select id="selectors"></select>
+        <form class="field" id="newSelector">
+            <input id="selector" aria-label="New selector" placeholder="variable.constant" required
+                data-pattern="${selectorPattern.source}">
+            <button id="addSelector">Add</button>
+        </form>
+        <div id="semanticFlags">
+            ${['Bold', 'Italic', 'Underline', 'Strikethrough'].map(flag => triState('semantic-' + flag.toLowerCase(), flag)).join('')}
+            <button id="removeSelector">Remove selector</button>
+        </div>
+    </fieldset>
+    <div id="semanticMatch" role="status"></div>
+    <button id="fallbackRule"></button>
+    <small>Sample only. Language providers and user settings may differ. Check Developer: Inspect Editor Tokens and Scopes in VS Code.</small>
 </div>
 <div id="syntax" hidden>
     <label for="rules">TextMate rules</label>

@@ -35,7 +35,13 @@ label { display:block; font-weight:550; margin-bottom:6px }
 input { width:100%; min-width:0; color:var(--vscode-input-foreground,inherit) }
 .filters { display:flex; gap:9px; align-items:center; margin:9px 0; flex-wrap:wrap }
 .filters label { display:flex; align-items:center; font-size:12px; margin:0; gap:5px; font-weight:400 }
-#rules { width:100% }
+#rules,#selectors { width:100% }
+#semantic label { display:flex; align-items:center; justify-content:space-between; gap:4px; flex-wrap:wrap }
+#newSelector,#semanticFlags,#fallbackRule { margin:8px 0 }
+#fallbackRule { display:block; text-align:left; overflow-wrap:anywhere }
+#semanticMatch { font:12px/1.5 var(--mono) }
+pre var { font-style:normal }
+#semanticActions,
 #ruleActions { padding:0; border:0; min-width:0; margin:10px 0 }
 #scopeLabel,#styleLabel { font:12px/1.5 var(--mono); margin-top:5px }
 #ruleSample { color:var(--ink); padding:8px; font:14px var(--mono); margin-top:4px }
