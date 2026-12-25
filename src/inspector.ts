@@ -191,6 +191,15 @@ function inspector(select: (id: string) => boolean, edit: Parameters<typeof synt
             };
         }
     }
+    const code = frame.querySelector('pre')!;
+    const tokens = [code, ...code.querySelectorAll<HTMLElement>('[role="button"]')];
+    code.addEventListener('keydown', event => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        const index = tokens.indexOf(event.target as HTMLElement);
+        const delta = event.key === 'ArrowLeft' ? -1 : 1;
+        tokens[(index + delta + tokens.length) % tokens.length].focus();
+    });
     scene.onchange = () => {
         state();
         if (selected === status || selected?.closest('[hidden]')) {

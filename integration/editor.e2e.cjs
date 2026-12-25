@@ -1,0 +1,231 @@
+const assert = require('node:assert/strict');
+const { test, before, after } = require('node:test');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const { chromium } = require('playwright');
+const axe = require('axe-core');
+const { create } = require('../out/library');
+const { Recovery } = require('../out/recovery');
+const { acquire } = require('../out/writer');
+
+// Substitute just the VS Code panel boundary. Run the compiled host, webview and disk writer.
+const Module = require('node:module');
+const load = Module._load;
+Module._load = function (id, ...args) {
+    return id === 'vscode' ? { window: { showErrorMessage: assert.fail } } : load.call(this, id, ...args);
+};
+const { attach } = require('../out/editor');
+Module._load = load;
+
+let browser;
+before(async () => { browser = await chromium.launch(); });
+after(async () => browser?.close());
+
+async function library(t, type = 'dark', source) {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'theme-arts-'));
+    t.after(() => fs.rm(dir, { recursive: true, force: true }));
+    await create(dir, 'Example', type, source);
+    const recovery = new Recovery(dir, path.join(dir, 'drafts'));
+    const file = 'example.json';
+    const disk = async () => JSON.parse(await fs.readFile(path.join(dir, file), 'utf8'));
+
+    const writes = [];
+    const save = recovery.save.bind(recovery);
+    recovery.save = async (...args) => {
+        const start = performance.now();
+        const result = await save(...args);
+        writes.push(performance.now() - start);
+        return result;
+    };
+    async function open() {
+        const writer = await acquire(dir, file, async () => false);
+        const page = await browser.newPage({ offline: true });
+        page.setDefaultTimeout(5000);
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        const disposals = [];
+        const panel = {
+            onDidDispose: fn => disposals.push(fn),
+            webview: {
+                onDidReceiveMessage(fn) { this.receive = fn; return { dispose() {} }; },
+                postMessage: data => page.evaluate(data => {
+                    window.dispatchEvent(new MessageEvent('message', { data }));
+                    window.ready = true;
+                    if (data.kind === 'saved') window.saved = data.id;
+                }, data)
+            }
+        };
+        const drain = attach(panel, recovery, await recovery.open(file), writer, async () => writer, undefined, new Map());
+        async function close() {
+            if (page.isClosed()) return;
+            await drain();
+            disposals.forEach(fn => fn());
+            await writer.release();
+            await page.close();
+            assert.deepEqual(errors, []);
+        }
+        t.after(close);
+        await page.exposeFunction('sendToHost', message => panel.webview.receive(message));
+        await page.evaluate(() => { window.acquireVsCodeApi = () => ({ postMessage: window.sendToHost }); });
+        await page.setContent(panel.webview.html);
+        await page.waitForFunction(() => window.ready);
+        return { page, close };
+    }
+    return { open, disk, writes, file: path.join(dir, file) };
+}
+
+test('keyboard search, invalid edit, autosave, undo, redo and reopen', async t => {
+    const { open, disk } = await library(t);
+    const { page, close } = await open();
+    const focus = () => page.evaluate(() => document.activeElement.id);
+    assert.equal(await focus(), 'search');
+    await page.keyboard.type('activityBar.inactiveForeground');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), 'activityBar.inactiveForeground');
+    for (let i = 0; i < 6 && await focus() !== 'hex'; ++i) await page.keyboard.press('Tab');
+    assert.equal(await focus(), 'hex');
+    await page.keyboard.type('#12');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.getAttribute('#hex', 'aria-invalid'), 'true');
+    assert(await page.getByRole('alert').innerText());
+    await page.keyboard.press('Escape');
+    await page.keyboard.type('#123456');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => window.saved === 1);
+    assert.equal((await disk()).colors['activityBar.inactiveForeground'], '#123456');
+    await page.locator('#undo').press('Enter');
+    await page.waitForFunction(() => window.saved === 2);
+    assert.equal((await disk()).colors['activityBar.inactiveForeground'], undefined);
+    await page.locator('#redo').press('Enter');
+    await page.waitForFunction(() => window.saved === 3);
+    await close();
+    const reopened = (await open()).page;
+    await reopened.fill('#search', 'activityBar.inactiveForeground');
+    await reopened.keyboard.press('Enter');
+    assert.equal(await reopened.inputValue('#hex'), '#123456');
+});
+
+function fixture() {
+    const colors = Object.fromEntries(Array.from({ length: 245 }, (_, i) =>
+        ['fixture.color' + i, i < 60 ? '#11223344' : '#123456']));
+    colors['editor.background'] = '#191b20';
+    const tokenColors = Array.from({ length: 241 }, (_, i) => ({
+        name: 'Rule ' + i, scope: i < 58 ? ['comment', 'fixture.' + i] : 'variable.' + i,
+        settings: { foreground: '#aaccee' }
+    }));
+    return { colors, tokenColors, semanticHighlighting: true,
+        semanticTokenColors: { variable: '#ffccaa', function: '#aabbcc', type: '#cceeff' } };
+}
+
+for (const type of ['light', 'dark']) test('accessibility · ' + type, async t => {
+    const { page } = await (await library(t, type, {
+        tokenColors: [{ scope: 'comment', settings: { fontStyle: 'italic' } }],
+        semanticTokenColors: { variable: { bold: true } }
+    })).open();
+    if (type === 'light') await page.evaluate(() => {
+        for (const [key, value] of Object.entries({
+            'editor-background': '#ffffff', foreground: '#222222', 'input-background': '#ffffff',
+            'descriptionForeground': '#444444', 'dropdown-background': '#ffffff', focusBorder: '#005a9e',
+            'input-foreground': '#222222', 'dropdown-foreground': '#222222'
+        })) document.body.style.setProperty('--vscode-' + key, value);
+    });
+    await page.evaluate(axe.source);
+    const issues = new Set();
+    for (const mode of ['workbench', 'syntax', 'semantic']) {
+        await page.click('#' + mode + 'Mode');
+        if (mode === 'syntax') await page.click('#rgbMode');
+        const violations = await page.evaluate(async () => (await axe.run(document, {
+            runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }
+        })).violations.map(v => [v.id, v.nodes.map(n => [n.target, n.failureSummary])]));
+        for (const [id, nodes] of violations) issues.add(id + ' ' + JSON.stringify(nodes));
+    }
+    assert.deepEqual([...issues], []);
+});
+
+test('reflow, forced colors, reduced motion and keyboard focus', async t => {
+    const { page } = await (await library(t)).open();
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    for (const width of [640, 320]) {
+        await page.setViewportSize({ width, height: 450 });
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await page.locator('#toggle').press('Enter');
+        assert(await page.isHidden('#preview'));
+        await page.locator('#search').press('Tab');
+        assert(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle !== 'none'));
+        await page.locator('#toggle').press('Enter');
+    }
+});
+
+test('keyboard traversal of code sample without a tab stop per token', async t => {
+    const { page } = await (await library(t)).open();
+    const code = page.locator('pre');
+    await code.focus();
+    await page.keyboard.press('ArrowRight');
+    assert(await page.locator('pre i').evaluate(el => el === document.activeElement));
+    await page.keyboard.press('Enter');
+    assert.equal(await page.inputValue('#scope'), 'comment.line.double-slash.ts');
+    await code.focus();
+    await page.keyboard.press('Tab');
+    assert(await page.locator('.scroll').evaluate(el => el === document.activeElement));
+});
+
+test('preview and verified save latency with 246 colors, 241 syntax rules and 3 semantic styles', async t => {
+    const { open, disk, writes } = await library(t, 'dark', fixture());
+    const { page } = await open();
+    const preview = await page.evaluate(async () => {
+        const input = document.getElementById('hex');
+        const code = document.querySelector('pre');
+        const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+        const samples = [];
+        for (let i = 0; i < 110; i++) {
+            await frame();
+            input.value = '#' + (0x123400 + i).toString(16);
+            const start = performance.now();
+            input.dispatchEvent(new InputEvent('input'));
+            await frame();
+            if (getComputedStyle(code).backgroundColor !== 'rgb(18, 52, ' + i + ')') throw Error('Stale preview');
+            if (i >= 10) samples.push(performance.now() - start);
+        }
+        return samples;
+    });
+    const saves = [];
+    for (let i = 1; i <= 30; i++) {
+        const color = '#' + (0x567800 + i).toString(16);
+        await page.fill('#hex', color);
+        const start = performance.now();
+        await page.press('#hex', 'Enter');
+        await page.waitForFunction(id => window.saved === id, i, { polling: 2 });
+        saves.push(performance.now() - start);
+        assert.equal((await disk()).colors['editor.background'], color);
+    }
+    function p95(samples) {
+        return samples.sort((a, b) => a - b)[Math.ceil(samples.length * 0.95) - 1];
+    }
+    assert.equal(writes.length, 30);
+    console.log(os.platform(), os.arch(), os.cpus()[0].model, 'Chromium', browser.version(),
+        'p95 preview frame', p95(preview).toFixed(1), 'ms, disk verification', p95(writes).toFixed(1),
+        'ms, save round trip', p95(saves).toFixed(1), 'ms');
+    assert(p95(preview) < 50, 'Preview p95 must stay below 50 ms');
+});
+
+test('external changes survive a conflicting save and reopening the draft', async t => {
+    const { open, disk, file } = await library(t);
+    const { page, close } = await open();
+    const external = await disk();
+    external.colors['editor.background'] = '#456789';
+    await fs.writeFile(file, JSON.stringify(external));
+    await page.fill('#hex', '#abcdef');
+    await page.keyboard.press('Enter');
+    await page.locator('#compare').waitFor();
+    assert.equal(await page.locator('output').innerText(), 'Not saved');
+    assert.deepEqual(await disk(), external);
+    await close();
+    const reopened = (await open()).page;
+    await reopened.locator('#compare').waitFor();
+    const comparison = await reopened.innerText('#comparison');
+    assert.match(comparison, /#456789/);
+    assert.match(comparison, /#abcdef/);
+    assert.deepEqual(await disk(), external);
+});

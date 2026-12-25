@@ -144,7 +144,7 @@ pre var { font-style:normal }
 pre,#frame .gutter,.terminal { font:13px/24px var(--mono) }
 pre { margin:0; padding:9px; flex:1; overflow:auto; tab-size:2 }
 #frame .gutter { background:var(--editor); display:flex; justify-content:center; padding-top:9px; width:40px; flex:none }
-#frame .scroll { padding:0; width:10px; height:45% }
+#frame .scroll { padding:0; flex:0 0 24px; height:45% }
 pre em,pre i,pre q,pre u { font-style:normal; text-decoration:none }
 pre em { color:var(--keyword) }
 pre strong { font-weight:400; color:var(--type) }

@@ -283,6 +283,7 @@ function render(name: string, type: string) {
     return `<!doctype html>
 <html lang="en">
 <head>
+<title>Theme Arts · ${name}</title>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'">
 <style nonce="${nonce}">
@@ -359,7 +360,7 @@ ${styles}
 <div id="colorEditor">
 <h2 id="label">Editor background</h2>
 <div id="origin"></div>
-<div id="roles" aria-label="Color roles"></div>
+<div id="roles" role="group" aria-label="Color roles"></div>
 <p id="noSample" hidden>No sample for this setting</p>
 <div id="contrast" tabindex="0" role="group" aria-label="Text contrast">
     <strong id="ratio"></strong>

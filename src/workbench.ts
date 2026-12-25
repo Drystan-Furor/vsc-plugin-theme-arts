@@ -77,7 +77,7 @@ export function workbench(dark: boolean) {
         <button class="crumb" data-bg="breadcrumb.background" data-fg="breadcrumb.foreground">src　›　<b>TS</b> palette.ts　›　◇ paint</button>
         <div class="code">
             <button class="gutter" data-fg="editorLineNumber.foreground">1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9</button>
-            <pre tabindex="0" role="button" aria-label="Code" data-bg="editor.background" data-fg="editor.foreground"><i>// Map a sample to a color</i>
+            <pre tabindex="0" role="group" aria-label="Code. Enter selects editor colors. Left and right arrows explore sample tokens." data-bg="editor.background" data-fg="editor.foreground"><i>// Map a sample to a color</i>
 <em>type</em> <strong>Swatch</strong> = { hex: <strong>string</strong> }
 
 <em>function</em> <u>paint</u>(tone: <strong>Swatch</strong>) {

@@ -43,7 +43,7 @@ function syntaxInspector(choose: (id: string) => boolean, edit: TokenEdit) {
             }
         };
         token.setAttribute('role', 'button');
-        token.tabIndex = 0;
+        token.tabIndex = -1;
     }
 
     function paint(node: HTMLElement, settings: Rule['settings']) {
