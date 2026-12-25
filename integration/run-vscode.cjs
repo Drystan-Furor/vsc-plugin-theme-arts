@@ -27,10 +27,14 @@ async function main() {
         }
         const cli = resolveCliPathFromVSCodeExecutablePath(vscodeExecutablePath);
         if (process.platform === 'win32') {
-            // Invoke the CLI directly under Electron to avoid cmd.exe argument parsing.
-            await promisify(execFile)(vscodeExecutablePath, [
-                path.join(path.dirname(vscodeExecutablePath), 'resources', 'app', 'out', 'cli.js'), ...install
-            ], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } });
+            // The Windows distribution exposes code.cmd, which resolves its versioned installation.
+            const args = [cli, ...install].map(arg => {
+                if (/["%\r\n]/.test(arg)) throw new Error('Unsupported character in VS Code test path.');
+                return '"' + arg + '"';
+            });
+            await promisify(execFile)('cmd.exe', ['/d', '/v:off', '/s', '/c', '"' + args.join(' ') + '"'], {
+                windowsVerbatimArguments: true
+            });
         } else {
             await promisify(execFile)(cli, install);
         }
