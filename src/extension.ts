@@ -2,7 +2,8 @@ import { attach } from './editor';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
-import { create, filename, list, read, Theme } from './library';
+import { create, filename, list, Theme } from './library';
+import { Recovery } from './recovery';
 
 const { window } = vscode;
 
@@ -32,8 +33,10 @@ async function newTheme(dir: string) {
     }
 }
 
-async function openTheme(dir: string) {
-    const items = (await list(dir)).map(theme => ({
+async function openTheme(dir: string, recovery: Recovery) {
+    const themes = new Map((await list(dir)).map(theme => [filename(theme.name), theme]));
+    for (const draft of await recovery.drafts()) themes.set(filename(draft.name), draft);
+    const items = [...themes.values()].map(theme => ({
         label: theme.name, description: theme.type, detail: filename(theme.name), theme
     }));
     if (!items.length) {
@@ -45,6 +48,7 @@ async function openTheme(dir: string) {
 
 export function activate(context: vscode.ExtensionContext) {
     const dir = join(homedir(), 'theme-arts');
+    const recovery = new Recovery(dir, join(context.globalStorageUri.fsPath, 'drafts'));
     const pending = new Map<string, Promise<void>>();
     const panels = new Map<string, vscode.WebviewPanel>();
 
@@ -55,14 +59,14 @@ export function activate(context: vscode.ExtensionContext) {
                 if (!selected) return;
                 const file = filename(selected.name);
                 await pending.get(file);
-                const initial = await read(dir, file);
+                const initial = await recovery.open(file);
                 const { theme } = initial;
                 const existing = panels.get(file);
                 if (existing) return existing.reveal();
                 const panel = window.createWebviewPanel('themeArts.editor', theme.name, vscode.ViewColumn.Active,
                     { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [] });
                 panels.set(file, panel);
-                const drain = attach(panel, dir, file, initial);
+                const drain = attach(panel, recovery, initial);
                 panel.onDidDispose(() => {
                     panels.delete(file);
                     pending.set(file, drain().finally(() => pending.delete(file)));
@@ -74,5 +78,5 @@ export function activate(context: vscode.ExtensionContext) {
     }
 
     register('themeArts.newTheme', newTheme);
-    register('themeArts.openTheme', openTheme);
+    register('themeArts.openTheme', dir => openTheme(dir, recovery));
 }

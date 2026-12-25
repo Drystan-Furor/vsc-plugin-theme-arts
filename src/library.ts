@@ -37,13 +37,17 @@ export async function read(dir: string, file: string) {
     }
     const bytes = await fs.readFile(path);
     const theme: Theme = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    validate(theme, file);
+    return { theme, bytes };
+}
+
+export function validate(theme: Theme, file: string) {
     if (filename(theme.name) !== file || !['light', 'dark'].includes(theme.type)
         || !theme.colors || typeof theme.colors !== 'object' || Array.isArray(theme.colors)
         || !Object.values(theme.colors).every(value => typeof value === 'string')
         || !Array.isArray(theme.tokenColors) || 'include' in theme) {
         throw new Error('Invalid managed theme.');
     }
-    return { theme, bytes };
 }
 
 export async function list(dir: string): Promise<Theme[]> {
@@ -69,12 +73,32 @@ export async function create(dir: string, name: string, type: Theme['type']) {
     return (await persist(dir, file, theme)).theme;
 }
 
+export function serialize(theme: Theme) {
+    return Buffer.from(JSON.stringify(theme, null, 2) + '\n');
+}
+
 export async function persist(dir: string, file: string, theme: Theme, base?: Buffer) {
-    const bytes = Buffer.from(JSON.stringify(theme, null, 2) + '\n');
+    const bytes = serialize(theme);
     if (bytes.length > 4 * 1024 * 1024) throw new Error('Theme exceeds 4 MiB.');
     const target = join(dir, file);
-    const temp = join(dir, '.' + randomUUID() + '.tmp');
     await checkLibrary(dir);
+    await stage(dir, bytes, async temp => {
+        await checkLibrary(dir);
+        if (base) {
+            if (!(await read(dir, file)).bytes.equals(base)) throw new Error('Theme changed on disk.');
+            await fs.rename(temp, target);
+        } else {
+            // Linking publishes the complete file only if no target exists.
+            await fs.link(temp, target);
+        }
+    });
+    const verified = await read(dir, file);
+    if (!verified.bytes.equals(bytes)) throw new Error('Theme verification failed.');
+    return verified;
+}
+
+export async function stage(dir: string, bytes: Buffer, promote: (temp: string) => Promise<void>) {
+    const temp = join(dir, '.' + randomUUID() + '.tmp');
     const handle = await fs.open(temp, 'wx', 0o600);
     try {
         try {
@@ -86,21 +110,11 @@ export async function persist(dir: string, file: string, theme: Theme, base?: Bu
         const staged = await fs.readFile(temp);
         JSON.parse(staged.toString());
         if (!staged.equals(bytes)) throw new Error('Staged theme verification failed.');
-        await checkLibrary(dir);
-        if (base) {
-            if (!(await read(dir, file)).bytes.equals(base)) throw new Error('Theme changed on disk.');
-            await fs.rename(temp, target);
-        } else {
-            // Linking publishes the complete file only if no target exists.
-            await fs.link(temp, target);
-        }
+        await promote(temp);
         if (process.platform !== 'win32') {
             const folder = await fs.open(dir, 'r');
             try { await folder.sync(); } finally { await folder.close(); }
         }
-        const verified = await read(dir, file);
-        if (!verified.bytes.equals(bytes)) throw new Error('Theme verification failed.');
-        return verified;
     } finally {
         await fs.rm(temp, { force: true });
     }

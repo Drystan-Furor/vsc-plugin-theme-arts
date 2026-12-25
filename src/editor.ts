@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import * as vscode from 'vscode';
-import { persist, read } from './library';
+import { memoryWarning, Recovery } from './recovery';
 
 function background(value: unknown) {
     if (typeof value !== 'string' || !/^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(value)) return;
@@ -11,26 +11,79 @@ function background(value: unknown) {
     return '#' + (hex.length === 8 && hex.endsWith('ff') ? hex.slice(0, 6) : hex);
 }
 
-export function attach(panel: vscode.WebviewPanel, dir: string, file: string, initial: Awaited<ReturnType<typeof read>>) {
+export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: Awaited<ReturnType<Recovery['open']>>) {
     const session = randomUUID();
     let closed = false;
-    let revision = 0;
+    let { theme, base, revision } = initial;
     let verified = 0;
-    let failure = '';
+    let recovering = initial.disk !== undefined;
+    let failure = initial.conflict ? 'Conflict. Original file changed or is unavailable.'
+        : recovering ? 'Unsaved draft found.' : '';
+    if (initial.memoryOnly) failure += ' ' + memoryWarning;
     let tail = Promise.resolve();
-    let { theme, bytes } = initial;
 
-    function send(kind: string, id: number) {
+    function send(kind: string, id: number, detail?: string) {
         if (!closed) void panel.webview.postMessage({
-            kind, session, id, failure, value: theme.colors['editor.background'] ?? ''
+            kind, session, id, failure, detail, disk: recovering ? initial.disk : undefined,
+            value: theme.colors['editor.background'] ?? ''
         });
+    }
+
+    function enqueue() {
+        const candidate = theme;
+        const id = revision;
+        tail = tail.then(async () => {
+            if (failure) return;
+            try {
+                base = await recovery.save(candidate, base, id);
+                verified = id;
+                send('saved', id);
+            } catch (error) {
+                failure = String(error);
+                // Stop promotion, but retain the newest edit already accepted in this queue.
+                if (revision !== id) {
+                    try {
+                        await recovery.snapshot(theme, base, revision);
+                    } catch (snapshotError) {
+                        failure += ' ' + String(snapshotError);
+                    }
+                }
+                send('failed', revision);
+                if (closed) void vscode.window.showErrorMessage(theme.name + ' — Not saved. ' + failure);
+            }
+        });
+        return tail;
+    }
+
+    async function offerCopy() {
+        try {
+            const uri = await vscode.window.showSaveDialog({
+                title: 'Export Copy to a new file', filters: { 'Theme JSON': ['json'] }
+            });
+            if (!uri || !failure) return;
+            if (uri.scheme !== 'file') throw new Error('Choose a local file.');
+            await recovery.exportCopy(theme, uri.fsPath);
+            send('exported', revision, 'Copy verified. Original still not saved.');
+        } catch (error) {
+            send('exportFailed', revision, 'Export failed. ' + String(error));
+        }
     }
 
     const listener = panel.webview.onDidReceiveMessage(message => {
         if (message?.kind === 'ready') {
+            if (initial.conflict) return send('conflict', revision);
+            if (recovering) return send('draft', revision);
             return send(failure ? 'failed' : verified === revision ? 'saved' : 'accepted', revision);
         }
-        if (message?.kind !== 'edit' || message.session !== session) return;
+        if (message?.session !== session) return;
+        if (message.kind === 'export' && failure) return offerCopy();
+        if (initial.conflict) return send('conflict', revision);
+        if (failure && message.kind === (recovering ? 'recover' : 'retry')) {
+            recovering = false;
+            failure = '';
+            return enqueue();
+        }
+        if (message.kind !== 'edit') return;
         const { id, base } = message;
         if (failure) return send('failed', revision);
         if (Number.isSafeInteger(id) && id > 0 && id <= revision) {
@@ -40,22 +93,9 @@ export function attach(panel: vscode.WebviewPanel, dir: string, file: string, in
         if (!value || id !== revision + 1 || base !== revision) return send('rejected', revision);
 
         revision = id;
-        const candidate = { ...theme, colors: { ...theme.colors, 'editor.background': value } };
-        theme = candidate;
+        theme = { ...theme, colors: { ...theme.colors, 'editor.background': value } };
         send('accepted', id);
-        tail = tail.then(async () => {
-            if (failure) return;
-            try {
-                bytes = (await persist(dir, file, candidate, bytes)).bytes;
-                verified = id;
-                send('saved', id);
-            } catch (error) {
-                failure = String(error);
-                send('failed', revision);
-                if (closed) void vscode.window.showErrorMessage(theme.name + ' — Not saved. ' + failure);
-            }
-        });
-        return tail;
+        return enqueue();
     });
     panel.onDidDispose(() => {
         closed = true;
@@ -86,6 +126,10 @@ input { display: block; width: 14ch; padding: .3rem .6rem; margin: .5rem 0;
         color: var(--vscode-input-foreground); background: var(--vscode-input-background);
         border: 1px solid var(--vscode-input-border, transparent); }
 input:focus { outline: 1px solid var(--vscode-focusBorder); }
+button { margin: .7rem .5rem 0 0; padding: .4rem .8rem; cursor: pointer;
+         background: var(--vscode-button-background); color: var(--vscode-button-foreground);
+         border: 1px solid var(--vscode-contrastBorder, transparent); }
+button:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
 #error { color: var(--vscode-errorForeground); overflow-wrap: anywhere; }
 </style>
 </head>
@@ -101,6 +145,12 @@ greet("World");</pre>
 </label>
 <div id="hint">Paste, press Enter or leave the field to save. Escape cancels.</div>
 <div id="error" role="alert"></div>
+<section hidden aria-label="Unsaved changes">
+    <p id="comparison"></p>
+    <button id="retry">Retry</button>
+    <button id="export">Export Copy</button>
+    <p id="result" role="status"></p>
+</section>
 <script nonce="${nonce}">${script}</script>
 </body></html>`;
 }

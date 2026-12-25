@@ -6,6 +6,10 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
     const sample = document.querySelector('pre')!;
     const status = document.querySelector('output')!;
     const error = document.getElementById('error')!;
+    const actions = document.querySelector('section')!;
+    const retry = document.querySelector<HTMLButtonElement>('#retry')!;
+    const result = document.getElementById('result')!;
+    const hint = document.getElementById('hint')!;
     let session = '';
     let revision = 0;
     let committed = '';
@@ -49,8 +53,18 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
         }
     });
 
+    retry.addEventListener('click', () => {
+        retry.disabled = true;
+        status.value = 'Saving…';
+        host.postMessage({ session, kind: retry.dataset.action });
+    });
+    document.getElementById('export')!.addEventListener('click', () => {
+        result.textContent = '';
+        host.postMessage({ session, kind: 'export' });
+    });
+
     window.addEventListener('message', ({ data }) => {
-        if (failed || (session && session !== data.session)) return;
+        if (session && session !== data.session) return;
         if (!session) {
             session = data.session;
             revision = data.id;
@@ -58,15 +72,33 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
             input.disabled = false;
             input.focus();
         }
-        if (data.kind === 'failed' || data.kind === 'rejected') {
+        if (data.kind === 'exported' || data.kind === 'exportFailed') {
+            result.textContent = data.detail;
+            return;
+        }
+        if (['failed', 'draft', 'conflict', 'rejected'].includes(data.kind)) {
             failed = true;
             input.readOnly = true;
             status.value = 'Not saved';
             error.textContent = data.failure || 'Edit rejected. Copy your value before reopening.';
+            hint.hidden = true;
+            actions.hidden = data.kind === 'rejected';
+            retry.hidden = data.kind === 'conflict';
+            retry.disabled = false;
+            retry.dataset.action = data.kind === 'draft' ? 'recover' : 'retry';
+            retry.textContent = data.kind === 'draft' ? 'Recover' : 'Retry';
+            document.getElementById('comparison')!.textContent =
+                (data.disk === undefined ? '' : 'On disk: ' + data.disk + ' · ') + 'Draft: ' + data.value;
+            sample.style.backgroundColor = data.value;
             return;
         }
-        if (data.id !== revision) return;
+        if (data.id !== revision || (failed && !retry.disabled)) return;
         if (data.kind === 'saved') {
+            failed = false;
+            input.readOnly = false;
+            actions.hidden = true;
+            hint.hidden = false;
+            result.textContent = '';
             saving = false;
             committed = data.value;
             if (!dirty) input.value = committed;
