@@ -1,3 +1,4 @@
+import { useTheme } from './useTheme';
 import { packageTheme } from './packageCommand';
 import { ColorHistory } from './history';
 import { attach } from './editor';
@@ -147,16 +148,20 @@ export function activate(context: vscode.ExtensionContext) {
         }));
     }
 
-    context.subscriptions.push(vscode.commands.registerCommand('themeArts.packageTheme', async () => {
-        try {
-            const active = [...snapshots].find(([panel]) => panel.active);
-            if (!active) throw new Error('Open the theme in Theme Arts before packaging.');
-            await packageTheme(active[1], context.globalState);
-        } catch (error) {
-            void window.showErrorMessage('Theme Arts: ' + String(error));
-        }
-    }));
+    function registerActive(id: string, action: typeof packageTheme) {
+        context.subscriptions.push(vscode.commands.registerCommand(id, async () => {
+            try {
+                const active = [...snapshots].find(([panel]) => panel.active);
+                if (!active) throw new Error('Open the theme in Theme Arts first.');
+                await action(active[1], context.globalState);
+            } catch (error) {
+                void window.showErrorMessage('Theme Arts: ' + String(error));
+            }
+        }));
+    }
 
+    registerActive('themeArts.packageTheme', packageTheme);
+    registerActive('themeArts.useTheme', useTheme);
     register('themeArts.newTheme', newTheme);
     register('themeArts.importTheme', importTheme);
     register('themeArts.openTheme', dir => openTheme(dir, recovery));

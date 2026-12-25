@@ -36,12 +36,22 @@
         "command": "themeArts.packageTheme",
         "category": "Theme Arts",
         "title": "Package Theme"
+      },
+      {
+        "command": "themeArts.useTheme",
+        "category": "Theme Arts",
+        "title": "Use Theme in VS Code"
       }
     ],
     "menus": {
       "editor/title": [
         {
           "command": "themeArts.packageTheme",
+          "when": "activeWebviewPanelId == themeArts.editor",
+          "group": "themeArts"
+        },
+        {
+          "command": "themeArts.useTheme",
           "when": "activeWebviewPanelId == themeArts.editor",
           "group": "themeArts"
         }

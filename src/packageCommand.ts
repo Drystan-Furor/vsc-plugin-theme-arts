@@ -1,4 +1,5 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { digest, Receipt } from './reviewedPackage';
+import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -56,7 +57,7 @@ export async function packageTheme(snapshot: () => Promise<Buffer>, state: Memen
     if (await window.showInformationMessage('Package this saved theme?', { modal: true, detail }, 'Package') !== 'Package') return;
     const archive = await build(bytes, listing, license.text);
     await state.update(key, listing);
-    const digest = createHash('sha256').update(archive).digest('hex');
+    const receipt: Receipt = { id, version: listing.version, path: uri.fsPath, digest: digest(archive), revision: digest(bytes) };
     const temp = join(dirname(uri.fsPath), '.' + randomUUID() + '.tmp');
     try {
         await fs.writeFile(temp, archive, { flag: 'wx', mode: 0o600 });
@@ -69,6 +70,6 @@ export async function packageTheme(snapshot: () => Promise<Buffer>, state: Memen
     } finally {
         await fs.rm(temp, { force: true });
     }
-    await state.update('package.' + id + '.' + listing.version, { digest, path: uri.fsPath });
-    void window.showInformationMessage('Verified ' + theme.name + ' v' + listing.version + ' · ' + uri.fsPath);
+    await state.update('latest.' + filename(theme.name), receipt);
+    void window.showInformationMessage('Verified ' + theme.name + ' v' + listing.version + ' · ' + uri.fsPath + '. Run Theme Arts: Use Theme in VS Code.');
 }

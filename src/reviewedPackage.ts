@@ -1,0 +1,40 @@
+import { createHash } from 'node:crypto';
+import * as fs from 'node:fs/promises';
+import { Memento } from 'vscode';
+import { filename } from './library';
+import { reviewTheme } from './listing';
+
+export interface Receipt {
+    id: string;
+    version: string;
+    path: string;
+    digest: string;
+    revision: string;
+}
+
+export type Snapshot = () => Promise<Buffer>;
+
+export function digest(bytes: Buffer) {
+    return createHash('sha256').update(bytes).digest('hex');
+}
+
+export async function reviewedPackage(snapshot: Snapshot, state: Memento) {
+    const bytes = await snapshot();
+    const theme = reviewTheme(bytes);
+    const receipt = state.get<Receipt>('latest.' + filename(theme.name));
+    if (!receipt || receipt.revision !== digest(bytes)) throw new Error('Run Package Theme for this saved revision first.');
+
+    const read = async () => {
+        const stat = await fs.lstat(receipt.path);
+        if (!stat.isFile() || stat.size > 8 * 1024 * 1024) throw new Error('Choose a regular VSIX. Run Package Theme again.');
+        const archive = await fs.readFile(receipt.path);
+        if (digest(archive) !== receipt.digest) throw new Error('Package changed. Run Package Theme again.');
+        return archive;
+    };
+
+    await read();
+    return { ...receipt, theme, async recheck() {
+        if (!(await snapshot()).equals(bytes)) throw new Error('Theme changed. Review a new package.');
+        return read();
+    } };
+}
