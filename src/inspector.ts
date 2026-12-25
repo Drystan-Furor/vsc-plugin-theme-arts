@@ -162,6 +162,10 @@ function inspector(select: (id: string) => boolean) {
             catalog.load(Object.keys(values));
             choose(target, undefined, false);
         },
+        restore(id: string, color: string) {
+            colors[id] = color;
+            choose(id, undefined, false);
+        },
         preview(id: string, color: string) {
             colors[id] = color;
             paint();

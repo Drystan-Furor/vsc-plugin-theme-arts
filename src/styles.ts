@@ -11,7 +11,15 @@ header { position:sticky; top:0; background:inherit; z-index:5; border-bottom:1p
 h1,h2 { margin:0; font-size:18px; font-weight:550; overflow-wrap:anywhere }
 h1 { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:55% }
 h2 { font-size:16px; margin:24px 0 8px }
-output { margin-left:auto; font-weight:600 }
+.history { display:flex; gap:4px; margin-left:auto }
+.history button { padding:4px 9px }
+.history button:disabled { opacity:.55; cursor:default }
+output { min-width:6em; text-align:right; font-weight:600 }
+@media (max-width:480px) {
+    .history { order:1; width:100%; margin:0 }
+    output { margin-left:auto }
+    main * { scroll-margin-top:100px }
+}
 main { display:grid; grid-template-columns:var(--width,300px) 22px minmax(0,1fr); margin:20px auto; max-width:1600px }
 aside, article { min-width:0 }
 aside { padding-right:12px; overflow-wrap:anywhere }

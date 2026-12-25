@@ -8,6 +8,7 @@ import { acquire } from './writer';
 import { memoryWarning, Recovery } from './recovery';
 import { areas, customId, overlays, validColorId } from './catalog';
 import { workbench } from './workbench';
+import { ColorHistory } from './history';
 import { styles } from './styles';
 
 function hexColor(value: unknown) {
@@ -20,12 +21,16 @@ function hexColor(value: unknown) {
 type Writer = Awaited<ReturnType<typeof acquire>>;
 
 export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: Awaited<ReturnType<Recovery['open']>>,
-    writer: Writer, claim: () => Promise<Writer>, state: vscode.Memento) {
+    writer: Writer, claim: () => Promise<Writer>, state: vscode.Memento,
+    histories: Map<string, { base: string; history: ColorHistory }>) {
     let session = randomUUID();
     let closed = false;
     let { theme, base, revision } = initial;
     const file = filename(theme.name);
     let target = initial.target;
+    const previous = histories.get(file);
+    let history = writer && !initial.disk && previous?.base === base ? previous.history : new ColorHistory();
+    histories.delete(file);
     let verified = 0;
     let recovering = initial.disk !== undefined;
     let conflict = initial.conflict;
@@ -45,6 +50,8 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
     function send(kind: string, id: number, detail?: string, previousSession?: string, snapshot = false) {
         if (!closed) void panel.webview.postMessage({
             kind, session, previousSession, id, failure, detail, disk: recovering ? initial.disk : undefined,
+            canUndo: !!writer && !failure && history.canUndo,
+            canRedo: !!writer && !failure && history.canRedo,
             recent: kind === 'accepted' ? undefined : recent(),
             target, value: theme.colors?.[target] ?? '',
             colors: snapshot
@@ -127,6 +134,7 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
             writer = next;
         }
         ({ theme, base, revision, target } = initial);
+        history = new ColorHistory();
         verified = 0;
         recovering = initial.disk !== undefined;
         conflict = initial.conflict;
@@ -162,26 +170,28 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
             failure = '';
             return enqueue();
         }
-        if (message.kind !== 'edit') return;
+        if (!['edit', 'undo', 'redo'].includes(message.kind)) return;
         const { id, base } = message;
         if (failure) return send('failed', revision);
         if (Number.isSafeInteger(id) && id > 0 && id <= revision) {
             return send(id <= verified ? 'saved' : 'accepted', id);
         }
-        const key = message.target ?? 'editor.background';
-        const value = hexColor(message.value);
-        const reset = message.value === null;
-        if (!validColorId(key) || (!reset && (!value || (overlays.includes(key) && value.length !== 9)))) {
-            return send('rejected', revision);
-        }
         if (id !== revision + 1 || base !== revision) return send('rejected', revision);
-
+        if (message.kind === 'edit') {
+            const key = message.target ?? 'editor.background';
+            const value = hexColor(message.value);
+            const reset = message.value === null;
+            if (!validColorId(key) || (!reset && (!value || (overlays.includes(key) && value.length !== 9)))) {
+                return send('rejected', revision);
+            }
+            theme = history.edit(theme, key, value);
+            target = key;
+        } else {
+            const change = history.move(theme, message.kind);
+            if (!change) return ready();
+            ({ theme, target } = change);
+        }
         revision = id;
-        target = key;
-        const colors = { ...theme.colors };
-        if (value) colors[key] = value;
-        else delete colors[key];
-        theme = { ...theme, colors };
         send('accepted', id);
         return enqueue();
     });
@@ -190,7 +200,12 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
         listener.dispose();
     });
     panel.webview.html = render(theme.name, theme.type);
-    return () => tail;
+    return async () => {
+        await tail;
+        if (writer && !failure && verified === revision && (history.canUndo || history.canRedo)) {
+            histories.set(file, { base, history });
+        }
+    };
 }
 
 function render(name: string, type: string) {
@@ -214,7 +229,12 @@ ${styles}
 </style>
 </head>
 <body>
-<header><h1>${name}</h1><span>${dark ? 'Dark' : 'Light'}</span><output aria-live="polite" tabindex="0">Loading…</output></header>
+<header><h1>${name}</h1><span>${dark ? 'Dark' : 'Light'}</span>
+<div class="history" role="group" aria-label="Theme history">
+    <button id="undo" aria-keyshortcuts="Control+Z Meta+Z" disabled>Undo</button>
+    <button id="redo" aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z" disabled>Redo</button>
+</div>
+<output aria-live="polite" tabindex="0">Loading…</output></header>
 <main>
 <aside aria-label="Color inspector">
 <div id="catalog" data-areas='${JSON.stringify(areas)}' data-custom="${customId.source}" data-overlays="${overlays.join(' ')}">

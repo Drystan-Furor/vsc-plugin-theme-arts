@@ -15,6 +15,9 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
     const exportButton = document.getElementById('export')!;
     const reset = document.querySelector<HTMLButtonElement>('#reset')!;
     const summary = document.getElementById('summary')!;
+    const undo = document.querySelector<HTMLButtonElement>('#undo')!;
+    const redo = document.querySelector<HTMLButtonElement>('#redo')!;
+    let historyPending = false;
     let session = '';
     let revision = 0;
     let committed = '';
@@ -57,7 +60,7 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
 
     function refreshField() {
         document.getElementById('origin')!.textContent = committed ? 'Overridden' : 'Inherited';
-        reset.disabled = failed || !committed;
+        reset.disabled = historyPending || failed || !committed;
         summary.textContent = input.value || 'Inherited';
     }
 
@@ -73,7 +76,30 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
         if (status.value !== next) status.value = next;
     }
 
+    function navigate(button: HTMLButtonElement) {
+        if (button.disabled || dirty || failed || historyPending) return;
+        historyPending = saving = true;
+        input.readOnly = mix.controls.disabled = true;
+        undo.disabled = redo.disabled = true;
+        const base = revision++;
+        host.postMessage({ kind: button.id, session, base, id: revision });
+        preview();
+    }
+
+    undo.onclick = () => navigate(undo);
+    redo.onclick = () => navigate(redo);
+    document.addEventListener('keydown', event => {
+        if (event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey)) return;
+        if (event.target instanceof HTMLInputElement && !['range', 'checkbox'].includes(event.target.type)) return;
+        const key = event.key.toLowerCase();
+        if (key !== 'z' && !(event.ctrlKey && key === 'y')) return;
+        event.preventDefault();
+        event.stopPropagation();
+        navigate(event.shiftKey || key === 'y' ? redo : undo);
+    });
+
     function submit(value: string) {
+        redo.disabled = true;
         committed = value;
         saving = true;
         const base = revision++;
@@ -134,7 +160,7 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
         if (session && session !== data.session && !reloaded) return;
         if (!session || reloaded) {
             result.textContent = '';
-            failed = dirty = saving = false;
+            historyPending = failed = dirty = saving = false;
             session = data.session;
             revision = data.id;
             sample.load(data.colors ?? { 'editor.background': data.value }, data.target ?? 'editor.background');
@@ -159,6 +185,8 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
                 input.value = committed = data.value;
             }
             failed = true;
+            historyPending = false;
+            undo.disabled = redo.disabled = true;
             reset.disabled = true;
             mix.controls.disabled = true;
             input.readOnly = true;
@@ -180,6 +208,14 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
             return;
         }
         if (data.id !== revision || (failed && !retry.disabled)) return;
+        if (data.kind !== 'saved' && data.kind !== 'accepted') return;
+        undo.disabled = !data.canUndo;
+        redo.disabled = !data.canRedo;
+        if (historyPending) {
+            historyPending = false;
+            input.readOnly = mix.controls.disabled = false;
+            sample.restore(data.target, data.value);
+        }
         if (data.kind === 'saved') {
             failed = false;
             mix.controls.disabled = false;
