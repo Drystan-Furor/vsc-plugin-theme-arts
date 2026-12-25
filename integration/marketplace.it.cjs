@@ -1,6 +1,23 @@
 // Explicit, offline integration checks. Run with npm run smoke:marketplace.
 const assert = require('node:assert/strict');
 const test = require('node:test');
+// Fail closed if a future change tries to reach the network or run the publish CLI.
+const net = require('node:net');
+const cp = require('node:child_process');
+const forbidden = [];
+net.Socket.prototype.connect = () => {
+    forbidden.push('network');
+    throw new Error('Offline integration test');
+};
+const execFile = cp.execFile;
+cp.execFile = (file, args, options, callback) => {
+    if (file !== process.execPath || args[1] !== 'package' || !args.includes('--no-dependencies')) {
+        forbidden.push('command');
+        throw new Error('Only offline packaging is allowed');
+    }
+    return execFile(file, args, options, callback);
+};
+test.after(() => assert.deepEqual(forbidden, []));
 const { build } = require('../out/packageTheme');
 
 const listing = {
@@ -12,11 +29,9 @@ const identity = {
     expires: Date.now() + 60000, canPublish: true
 };
 
-test('TA-15 denied, expired or ambiguous access never reaches submission', async () => {
+test('TA-15 denied, expired or ambiguous access never reaches submission', async t => {
     const { publisherAccess } = require('../out/publisher');
-    const archive = await build(Buffer.from(JSON.stringify({ type: 'dark', name: 'Local' })), listing);
-    const original = Buffer.from(archive);
-    let submissions = 0;
+    const { simulated, run, calls } = await scenario(t);
     for (const [access, reason] of [
         [{ ...identity, canPublish: false }, /publisher owner/i],
         [{ ...identity, expires: 0 }, /expired/i],
@@ -24,15 +39,12 @@ test('TA-15 denied, expired or ambiguous access never reaches submission', async
         [{ ...identity, tenant: '' }, /identity/i],
         [undefined, /sign in/i]
     ]) {
-        await assert.rejects(async () => {
-            await publisherAccess(listing.publisher, async () => access);
-            submissions++;
-        }, reason);
+        simulated.access = async () => access;
+        await assert.rejects(run(), reason);
     }
     await assert.rejects(publisherAccess(listing.publisher, async () => { throw Error('private-test-marker'); }),
         error => !String(error).includes('private-test-marker') && /access/i.test(error.message));
-    assert.equal(submissions, 0);
-    assert.deepEqual(archive, original);
+    assert.deepEqual(calls, []);
 });
 
 const fs = require('node:fs/promises');
@@ -61,7 +73,8 @@ test('TA-15 native review explains offline lock and preserves local package on c
     const Module = require('node:module');
     const original = Module._load;
     const dialogs = [];
-    const window = { showInformationMessage: (...args) => { dialogs.push(args); } };
+    const answers = [];
+    const window = { showInformationMessage: (...args) => { dialogs.push(args); return answers.shift(); } };
     Module._load = function (id, ...args) {
         return id === 'vscode' ? { window } : original.call(this, id, ...args);
     };
@@ -78,5 +91,104 @@ test('TA-15 native review explains offline lock and preserves local package on c
     assert.match(options.detail, /Live publishing is disabled/);
     assert.match(options.detail, /SmokeStudio/);
     assert(!actions.includes('Publish'));
+    answers.push('Review local rehearsal');
+    await publishTheme(snapshot, state);
+    assert.equal(state.get('rehearsal.' + receipt.id + '.' + receipt.version), undefined);
+    answers.push('Review local rehearsal', 'Simulate Publish');
+    await publishTheme(snapshot, state);
+    assert.match(dialogs.at(-1)[0], /Simulated acceptance only/);
     assert.deepEqual(await fs.readFile(receipt.path), archive);
+});
+
+async function scenario(t) {
+    const { state, snapshot, archive, receipt } = await fixture(t);
+    const { reviewedPackage } = require('../out/reviewedPackage');
+    const { rehearse } = require('../out/rehearsal');
+    let current = await snapshot();
+    const pkg = await reviewedPackage(async () => current, state);
+    const calls = [];
+    const simulated = {
+        access: async () => identity,
+        lookup: async (id, version) => {
+            assert.equal(id, receipt.id);
+            assert.equal(version, receipt.version);
+            calls.push('lookup');
+            return 'absent';
+        },
+        submit: async bytes => {
+            assert.deepEqual(bytes, archive);
+            calls.push('submit');
+            return 'accepted';
+        }
+    };
+    const review = async detail => {
+        for (const text of [identity.account, identity.tenant, receipt.id, receipt.version, receipt.digest,
+            'extension/themes/local-only-color-theme.json', 'extension/LICENSE.txt', 'extension/readme.md',
+            'https://marketplace.visualstudio.com/items?itemName=' + receipt.id]) assert(detail.includes(text), text);
+        calls.push('review');
+        return true;
+    };
+    return { calls, simulated, receipt, state, change: () => current = Buffer.from('changed'), run: (confirm = review) => rehearse(pkg, state, simulated, confirm) };
+}
+
+test('TA-16 timeout followed by retry checks exact version and never resends', async t => {
+    const { calls, simulated, run } = await scenario(t);
+    simulated.submit = async () => { calls.push('submit'); throw Error('private-test-marker'); };
+    assert.match(await run(), /unknown/i);
+    assert.deepEqual(calls, ['lookup', 'review', 'submit']);
+    simulated.lookup = async () => { calls.push('lookup'); return 'present'; };
+    assert.match(await run(), /exists/i);
+    assert.deepEqual(calls, ['lookup', 'review', 'submit', 'lookup']);
+});
+
+test('TA-16 cancellation, modified package and revoked permission do not submit', async t => {
+    const { calls, simulated, run, receipt } = await scenario(t);
+    assert.match(await run(async () => false), /cancel/i);
+    await assert.rejects(run(async () => {
+        simulated.access = async () => ({ ...identity, canPublish: false });
+        return true;
+    }), /owner/);
+    simulated.access = async () => identity;
+    await assert.rejects(run(async () => {
+        await fs.appendFile(receipt.path, 'changed');
+        return true;
+    }), /changed/);
+    assert(!calls.includes('submit'));
+});
+
+test('TA-16 accepted simulation records local receipt, repeated version blocked', async t => {
+    const { state, run, calls, receipt } = await scenario(t);
+    assert.match(await run(), /simulated acceptance/i);
+    const record = state.get('rehearsal.' + receipt.id + '.' + receipt.version);
+    assert.equal(record.digest, receipt.digest);
+    assert.equal(record.status, 'accepted');
+    assert(record.time);
+    assert.match(await run(), /higher version/i);
+    assert.equal(calls.filter(action => action === 'submit').length, 1);
+});
+
+test('TA-16 unknown or rejected result requires a fresh check and explicit review', async t => {
+    const { calls, simulated, run } = await scenario(t);
+    simulated.submit = async () => { calls.push('submit'); return 'rejected'; };
+    assert.match(await run(), /rejected/i);
+    simulated.lookup = async () => { throw Error('private-test-marker'); };
+    assert.match(await run(), /unknown/i);
+    assert.deepEqual(calls, ['lookup', 'review', 'submit']);
+});
+
+test('TA-16 identity and theme changes invalidate review', async t => {
+    const { run, calls, simulated, change } = await scenario(t);
+    await assert.rejects(run(async () => {
+        simulated.access = async () => ({ ...identity, tenant: 'different' });
+        return true;
+    }), /tenant changed/);
+    await assert.rejects(run(async () => { change(); return true; }), /Theme changed/);
+    assert(!calls.includes('submit'));
+});
+
+test('TA-16 ambiguous response cannot be recorded as accepted', async t => {
+    const { run, simulated, receipt, state } = await scenario(t);
+    simulated.submit = async () => undefined;
+    assert.match(await run(), /unknown/i);
+    assert.equal(state.get('rehearsal.' + receipt.id + '.' + receipt.version).status, 'unknown');
 });
