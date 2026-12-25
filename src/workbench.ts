@@ -42,7 +42,7 @@ const palette = {
     'diffEditor.removedTextBackground': ['#d04f613d', '#e5484840']
 };
 
-export const targets = Object.keys(palette);
+export const targets = [...Object.keys(palette), 'editor.selectionForeground'];
 
 export function workbench(dark: boolean) {
     const defaults = Object.fromEntries(Object.entries(palette).map(([id, pair]) => [id, pair[dark ? 0 : 1]]));
@@ -81,7 +81,7 @@ export function workbench(dark: boolean) {
 <em>type</em> <strong>Swatch</strong> = { hex: <strong>string</strong> }
 
 <em>function</em> <u>paint</u>(tone: <strong>Swatch</strong>) {
-  <em>return</em> <span data-bg="editor.selectionBackground">tone.hex</span>
+  <em>return</em> <span data-bg="editor.selectionBackground" data-fg="editor.selectionForeground">tone.hex</span>
 }
 
 <u>paint</u>({ hex: <q>'#7289da'</q> })

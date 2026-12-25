@@ -210,7 +210,7 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
 
 function render(name: string, type: string) {
     const nonce = randomUUID();
-    const script = ['search.js', 'inspector.js', 'mixer.js', 'webview.js'].map(file => readFileSync(join(__dirname, file), 'utf8')).join('\n');
+    const script = ['search.js', 'contrast.js', 'inspector.js', 'mixer.js', 'webview.js'].map(file => readFileSync(join(__dirname, file), 'utf8')).join('\n');
     function channel(id: string, label: string, max: number) {
         return `<div class="channel">
             <label for="${id}">${label}</label>
@@ -250,6 +250,11 @@ ${styles}
 <div id="origin"></div>
 <div id="roles" aria-label="Color roles"></div>
 <p id="noSample" hidden>No sample for this setting</p>
+<div id="contrast" tabindex="0" role="group" aria-label="Text contrast">
+    <strong id="ratio"></strong>
+    <div id="advice"></div>
+    <div id="pair"></div>
+</div>
 <div class="modes" role="group" aria-label="Color format">
     <button id="hexMode" aria-pressed="true">HEX</button>
     <button id="rgbMode" aria-pressed="false">RGB</button>

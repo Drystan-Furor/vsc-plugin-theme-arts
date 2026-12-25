@@ -48,7 +48,11 @@ input { width:100%; min-width:0; color:var(--vscode-input-foreground,inherit) }
 #matches small { grid-column:1 / -1; font:11px/1.5 var(--mono); color:var(--vscode-descriptionForeground,inherit) }
 #matches span:nth-child(2) { font-size:11px; color:var(--vscode-descriptionForeground,inherit) }
 #matches button,#roles button { display:block; width:100%; text-align:left; font:12px/1.6 var(--mono); overflow-wrap:anywhere }
-#roles { margin:0 0 20px }
+#roles { margin:0 0 16px }
+#contrast { height:9.5em; overflow:auto; scrollbar-width:thin; margin:0 0 14px; padding:9px 10px; font-size:12px; border:1px solid var(--line); border-radius:4px }
+#ratio { font-size:13px; font-variant-numeric:tabular-nums }
+#pair { color:var(--vscode-descriptionForeground,inherit); margin-top:4px; overflow-wrap:anywhere }
+#pair:empty { display:none }
 #roles button { margin-bottom:5px; user-select:text }
 #roles [aria-pressed=true] { border-left:3px solid var(--accent); background:var(--vscode-list-activeSelectionBackground,#214974);
     color:var(--vscode-list-activeSelectionForeground,#fff) }
@@ -107,7 +111,7 @@ input { width:100%; min-width:0; color:var(--vscode-input-foreground,inherit) }
 #frame { display:grid; grid-template-columns:42px 152px minmax(0,1fr); grid-template-rows:33px 36px 29px minmax(238px,1fr) 36px 88px 25px;
     height:clamp(510px,calc(100vh - 180px),850px); border:1px solid var(--line); border-radius:5px; overflow:hidden;
     grid-template-areas:'title title title' 'rail tree tabs' 'rail tree crumb' 'rail tree code' 'rail tree panel' 'rail tree terminal' 'status status status';
-    font-size:12px; background:var(--editor); color:var(--ink) }
+    font-size:12px; background:linear-gradient(var(--editor),var(--editor)),var(--base); color:var(--ink) }
 #frame button { display:block; border:0; border-radius:0; color:inherit; background:none; padding:0 10px;
     overflow:hidden; text-align:left; white-space:nowrap; text-overflow:ellipsis }
 #frame [data-bg],#frame [data-fg] { cursor:pointer }
@@ -122,14 +126,14 @@ input { width:100%; min-width:0; color:var(--vscode-input-foreground,inherit) }
 .tree { grid-area:tree; display:flex; flex-direction:column; background:var(--tree) }
 #frame .tree button { display:flex; line-height:24px; align-items:baseline; gap:4px; padding:0 5px }
 .tree button:first-child { margin-top:8px }
-.tabs { grid-area:tabs; display:flex; overflow:auto }
+.tabs { grid-area:tabs; display:flex; overflow:auto; background:var(--tabs) }
 .tabs button { flex-shrink:0 }
 .tabs button:first-child { border-top:2px solid var(--ts) !important }
 .crumb { grid-area:crumb }
-.code { grid-area:code; display:flex; position:relative; background:var(--editor); overflow:hidden }
+.code { grid-area:code; display:flex; position:relative; background:var(--base); overflow:hidden }
 pre,#frame .gutter,.terminal { font:13px/24px var(--mono) }
 pre { margin:0; padding:9px; flex:1; overflow:auto; tab-size:2 }
-#frame .gutter { display:flex; justify-content:center; padding-top:9px; width:40px; flex:none }
+#frame .gutter { background:var(--editor); display:flex; justify-content:center; padding-top:9px; width:40px; flex:none }
 #frame .scroll { padding:0; width:10px; height:45% }
 pre em,pre i,pre q,pre u { font-style:normal; text-decoration:none }
 pre em { color:var(--keyword) }
@@ -138,7 +142,7 @@ pre i { color:var(--comment) }
 pre u { color:var(--fn) }
 pre q { color:var(--str); quotes:none }
 .diagnostic { text-decoration:underline wavy }
-.overlay { position:absolute; top:6px; right:12px; box-shadow:0 3px 12px #0004; display:flex; background:var(--editor) }
+.overlay { position:absolute; top:6px; right:12px; box-shadow:0 3px 12px #0004; display:flex; background:linear-gradient(var(--editor),var(--editor)),var(--base) }
 #frame .overlay, #frame .overlay button { padding:7px }
 #diff { flex-direction:column }
 .panel { grid-area:panel; border-top:1px solid var(--line) !important; font-size:11px }

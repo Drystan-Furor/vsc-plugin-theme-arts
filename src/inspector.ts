@@ -27,23 +27,78 @@ function inspector(select: (id: string) => boolean) {
         const natural = words.replace(/^tab (active|inactive) /, '$1 tab ');
         return (natural[0].toUpperCase() + natural.slice(1)).replace(/\bansi\b/g, 'ANSI');
     };
-    const value = (id: string) => colors[id] || defaults[id];
+    const value = (id: string): string => colors[id] ||
+        (id === 'editor.selectionForeground' ? value('editor.foreground') : defaults[id]);
 
     const catalog = colorSearch(label, choose, key => {
         frame.querySelector('.candidate')?.classList.remove('candidate');
         regions.find(node => ids(node).includes(key))?.classList.add('candidate');
     }, key => !!colors[key]);
 
+    const ratio = document.getElementById('ratio')!;
+    const base = defaults['editor.background'];
+    frame.style.setProperty('--base', base);
+    const advice = document.getElementById('advice')!;
+    const pair = document.getElementById('pair')!;
+
+    function updateContrast() {
+        const region = regions.find(node => ids(node).includes(current));
+        let fg = region?.dataset.fg;
+        let bg = region?.dataset.bg;
+        if (/^terminal\.ansi(?:Bright)?(?:Black|Red|Green|Yellow|Blue|Magenta|Cyan|White)$/.test(current)) {
+            fg = current;
+            bg = 'terminal.background';
+        } else if (current === 'editorLineNumber.foreground' || current === 'editorError.foreground') {
+            bg = 'editor.background';
+        } else if (current === 'editor.selectionBackground' || current === 'editor.selectionForeground') {
+            fg = colors['editor.selectionForeground'] ? 'editor.selectionForeground' : 'editor.foreground';
+            bg = 'editor.selectionBackground';
+        } else if (current.startsWith('diffEditor.') && region) {
+            fg = 'editor.foreground';
+        }
+        const layers: string[] = [];
+        if (bg === 'list.activeSelectionBackground') layers.push('sideBar.background');
+        if (bg === 'tab.activeBackground' || bg === 'tab.inactiveBackground') layers.push('editorGroupHeader.tabsBackground');
+        if (bg) layers.push(bg);
+        if (bg !== 'editor.background') layers.unshift('editor.background');
+        const score = fg && bg ? contrastRatio(value(fg), [base, ...layers.map(value)]) : undefined;
+        if (score === undefined) {
+            ratio.textContent = 'Text contrast';
+            advice.textContent = 'Background unknown';
+            pair.textContent = '';
+            return;
+        }
+        const display = Number(score.toFixed(2));
+        const below = (display === 3 || display === 4.5) && score < display;
+        ratio.textContent = 'Contrast · ' + (below ? '< ' : '') + display + ':1';
+        advice.textContent = contrastAdvice(score);
+        const visible: string[] = [];
+        for (const layer of layers.reverse()) {
+            const hex = value(layer);
+            visible.push(layer + ' ' + hex);
+            if (hex.length === 4 || hex.length === 7 || (hex.length === 5 && /f$/i.test(hex))
+                || (hex.length === 9 && /ff$/i.test(hex))) break;
+            if (layer === 'editor.background') visible.push('sample base ' + base);
+        }
+        pair.textContent = fg + ' on ' + visible.join(' over ');
+    }
+
+    const stripBackgrounds = new Set(['activityBar.background', 'sideBar.background',
+        'editorGroupHeader.tabsBackground', 'terminal.background']);
+
     function paint() {
+        updateContrast();
         for (const node of regions) {
             const { bg, fg } = node.dataset;
-            if (bg) node.style.backgroundColor = value(bg);
+            // These buttons select the strip behind them. Paint each translucent layer once.
+            if (bg && !stripBackgrounds.has(bg)) node.style.backgroundColor = value(bg);
             if (fg) node.style.color = value(fg);
             node.title = ids(node).map(label).join(' / ');
         }
         frame.style.setProperty('--editor', value('editor.background'));
         frame.style.setProperty('--ink', value('editor.foreground'));
         frame.style.setProperty('--rail', value('activityBar.background'));
+        frame.style.setProperty('--tabs', value('editorGroupHeader.tabsBackground'));
         frame.style.setProperty('--tree', value('sideBar.background'));
         frame.style.setProperty('--terminal', value('terminal.background'));
         document.getElementById('chip')!.style.backgroundColor = value(current) || 'transparent';
@@ -171,7 +226,7 @@ function inspector(select: (id: string) => boolean) {
             paint();
         },
         overlay(id: string) { return catalog.overlay(id); },
-        fallback(id: string) { return defaults[id] || '#000000'; },
+        fallback(id: string) { return id === 'editor.selectionForeground' ? value('editor.foreground') : defaults[id] || '#000000'; },
         get(id: string) { return colors[id]; }
     };
 }
