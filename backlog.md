@@ -1,6 +1,6 @@
 # Theme Arts backlog
 
-Use this as the product specification for a [practice rebuild with Codex](docs/rebuild.md). The reference is Theme Arts 0.0.2 at commit `6dd4c5c`. Start your own progress log at zero. Each story describes behavior to reproduce and the first test to write.
+Use this as the product specification for a [practice rebuild with Codex](docs/rebuild.md). The reference is Theme Arts 0.0.2 with TA-28. Start your own progress log at zero. Each story describes behavior to reproduce and the first test to write.
 
 ## Reference status and dependencies
 
@@ -19,6 +19,7 @@ TA-01–14 are implemented. TA-15–16 have offline coverage for access and subm
 | [TA-25 Guide a first release](#ta-25-guide-a-first-release) | 13, 24 | Implemented |
 | [TA-26 Submit directly or open the manager](#ta-26-submit-directly-or-open-the-manager) | 15, 16, 25 | Implemented with offline evidence only |
 | [TA-27 Rebuild from the specification](#ta-27-rebuild-from-the-specification) | Documentation only | Rebuild kit provided. Independent rebuild unverified |
+| [TA-28 Apply to Settings](#ta-28-apply-to-settings) | 17, 18 | Implemented |
 
 ## Original priority estimates
 
@@ -207,9 +208,9 @@ As a publisher I want to release the exact package I reviewed and know whether M
 
 As a designer I want to try the saved design in my current editor with one click and keep subsequent experiments private to the tab.
 
-**First failing test** — Start with a known profile, change `editor.background` to `#123456`, assert the host still has its original background, click **Apply to VS Code** and measure the rendered host color. Change the draft to `#abcdef`. The host must still show `#123456`.
+**First failing test** — Start with a known profile, change `editor.background` to `#123456`, assert the host still has its original background, click **Apply to Session** and measure the rendered host color. Change the draft to `#abcdef`. The host must still show `#123456`.
 
-- Keep Apply at the bottom right while scrolling, including a 320 px split. One click completes a valid field and waits for verification. No package or account is required.
+- Keep both Apply actions in the bottom toolbar while scrolling, including a 320 px split. One click completes a valid field and waits for verification. No package or account is required.
 - Block invalid fields, unfinished rules, read-only tabs, failed saves, stale disk data and conflicting workspace theme selection. Explain how to proceed without replacing settings.
 - Apply the correct Light or Dark base, workbench overrides, TextMate rules and semantic settings. A second Apply replaces the temporary design. Closing the tab leaves it active.
 - Preserve the original profile state before the first change. Limit ownership to one window per profile. Explain shared windows and Settings Sync. Reverse owned changes on session end and recover interrupted cleanup on startup (TA-18).
@@ -222,7 +223,7 @@ As a designer I want to return to my prior VS Code appearance without losing edi
 
 - Offer **Restore** beside Apply and the command independently of the active tab. Both wait behind in-flight application and use the first baseline.
 - An invalid, unfinished field must survive Restore. Keep the saved JSON, history and unrelated settings. Preserve a manual theme switch or overrides the user changed afterward.
-- A repeat with no active session reports that nothing needs restoring. A different window cannot take over a live session. Simulate interrupted cleanup and verify the next host restores only still-owned values.
+- A repeat with no active session or saved undo point reports that nothing needs restoring. A different window cannot take over a live session. Simulate interrupted cleanup and verify the next host restores only still-owned values.
 
 ### TA-19 Reproducible regression tests
 
@@ -241,7 +242,7 @@ As a new user I want proof that the shipped design tool supports the entire crea
 **First failing test** — Build the editor VSIX, install it alone into a clean VS Code profile with a disposable home and launch without a development extension path. Assert the activated extension resolves inside that profile’s extensions directory.
 
 - Drive the real Command Palette, prompts and webview. Create Dark → VS Code Standard → Night Shift, type `#172334` for `editor.background`, check the miniature background before completion and the unchanged host. Complete, wait for **Saved**, close and reopen the same value.
-- Click Apply and measure the host background. Edit again and verify isolation. Restore from the tab, then reapply and restore from the Command Palette after closing it. Verify the original profile and saved draft independently.
+- Click Apply to Session and measure the host background. Edit again and verify isolation. Restore from the tab, then reapply and restore from the Command Palette after closing it. Verify the original profile and saved draft independently.
 - Repeat with a light preset. Cancel creation once and check that no file appears. Record OS, VS Code version, installer identity and failing step. Always remove the temporary profile, home and extensions. Never publish.
 - **Open gap** — the current native suite installs generated themes and loads the editor from source. Browser tests substitute the panel boundary. Neither proves this installed journey.
 
@@ -309,3 +310,13 @@ As a Codex user I want to recreate Theme Arts in an empty project using the same
 
 - Include the story order, technical constraints, sample data, commands, failure examples and completion checklist. Require no private files, credentials or access to the original repository.
 - Keep a separate progress log with failing evidence, passing checks and remaining gaps. Finish with TA-20 and a human offline release walkthrough. Keep live publishing outside practice.
+
+### TA-28 Apply to Settings
+
+As a designer I want to make my verified theme the default in my VS Code profile and undo that choice after a restart.
+
+**First failing test** — Apply a saved design to Settings, close VS Code, launch the same isolated profile and verify the rendered editor background, syntax and semantic overrides. Restore the original selection and customizations.
+
+- Show **Apply to Settings** as the primary action beside **Apply to Session**. Both require the same verified snapshot. Keep later edits private until explicitly applied.
+- Saving during a trial replaces the trial and uses the pre-trial settings for undo. Reapplying identical settings preserves the undo point.
+- Trying a session over a saved choice restores the saved choice first. A second Restore undoes the last distinct settings application. Preserve unrelated overrides and later manual theme switches.

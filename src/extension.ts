@@ -114,9 +114,9 @@ export function activate(context: vscode.ExtensionContext) {
     session = new ThemeSession(context.globalStorageUri.fsPath);
     const recovered = session.restore();
     void recovered.catch(error => window.showErrorMessage('Theme Arts: ' + String(error)));
-    async function applyTheme(bytes: Buffer) {
+    async function applyTheme(bytes: Buffer, mode: 'session' | 'settings') {
         await recovered;
-        await session.apply(bytes);
+        await session.apply(bytes, mode);
     }
 
     async function restoreTheme(source?: vscode.WebviewPanel) {

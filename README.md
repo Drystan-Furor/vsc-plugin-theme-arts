@@ -7,8 +7,8 @@ Design a color theme inside VS Code, save it locally and try it in a real editor
 | Goal | Start here |
 | --- | --- |
 | Design locally | Run **Theme Arts: New Theme** and follow the [first example](#first-test-in-two-minutes). |
-| Try a design temporarily | [Apply and Restore](#apply-for-this-session) use your current profile. |
-| Install a lasting theme | [Package a standalone theme](#install-your-design-as-a-standalone-vs-code-theme). |
+| Use a design now | [Apply to Settings or Session](#apply-and-restore) in your current profile. |
+| Install independently of Theme Arts | [Package a standalone theme](#install-your-design-as-a-standalone-vs-code-theme). |
 | Share a release | [Review the publishing steps](#marketplace-publishing). |
 
 **Practice project** — In the source repository, start with the [rebuild guide](docs/rebuild.md), [story backlog](backlog.md) and [test guide](docs/testing.md). These local guide links work in the repository and practice ZIP. In the installed extension, visit the [source repository](https://github.com/Drystan-Furor/vsc-plugin-theme-arts) for the guides.
@@ -75,13 +75,19 @@ cat "$HOME/theme-arts/night-shift.json"
 - **Syntax** — Select a TextMate rule or enter a scope such as `comment` and choose **Add rule**. Set foreground and font styles. **Plain** explicitly clears styling. **Inherit style** removes that override. In the code preview, use the left and right arrows to explore tokens and Return to inspect one.
 - **Semantic** — Set semantic highlighting to **On**, **Off** or **Inherit**. Add a selector such as `variable.readonly:typescript`. Choose an opaque foreground and set each style to **On**, **Off** or **Inherit**. The preview uses sample tokens. For real code, run **Developer: Inspect Editor Tokens and Scopes** with the cursor on a token.
 
-## Apply for this session
+## Apply and Restore
 
-Click **Apply to VS Code** at the bottom right of the theme tab. Theme Arts checks the saved revision and applies its workbench colors, syntax rules and semantic styles. Further edits stay in the miniature preview until you click again.
+Choose an action at the bottom of the theme tab. Both use the verified workbench colors, syntax rules and semantic styles. Later edits stay in the miniature preview until you apply again.
 
-Click **Restore** beside Apply to return to the appearance from before your first Apply. After closing the tab, run **Theme Arts: Restore Previous Theme** in the Command Palette in the same window. Restore keeps your draft and any theme you selected manually.
+| Action | What happens |
+| --- | --- |
+| **Apply to Settings** (default) | Saves the design in the current VS Code profile. It stays selected across window reloads and restarts. |
+| **Apply to Session** | Tries the design until you restore, close or reload the window. Closing the theme tab alone keeps it active. |
+| **Restore** | Ends a temporary trial first. With no trial active, undoes the last distinct settings application, even after restart. |
 
-VS Code stores the temporary selection and overrides in your profile under **Theme Arts Dark** or **Theme Arts Light**. Windows sharing that profile can see the change and Settings Sync may copy it. Closing the tab keeps the design active. Closing or reloading the window restores your previous settings, preserving a different theme you selected manually. If shutdown interrupts cleanup, Theme Arts retries on startup. Keep the extension enabled until cleanup finishes.
+For example, save Gruvbox with **Apply to Settings**, then try Darcula with **Apply to Session**. Restore once to return to Gruvbox and again to return to the theme before Gruvbox. You can also run **Theme Arts: Restore Previous Theme** after closing the tab. Restore preserves manual theme selections and leaves the draft alone.
+
+Both actions use **Theme Arts Dark** or **Theme Arts Light** and scoped profile settings. Other windows sharing the profile and Settings Sync may see changes. Keep Theme Arts enabled for these themes. To use your design independently, package it below.
 
 ## Install your design as a standalone VS Code theme
 
@@ -122,7 +128,7 @@ code --install-extension "$HOME/local-preview.night-shift-0.1.0.vsix"
 
 ## Uninstall
 
-Run **Theme Arts: Restore Previous Theme** before uninstalling the design tool if you used Apply. Switch back to another color theme before removing the example theme. The first command removes the sample theme only if you installed it using the example IDs. The second removes the design tool.
+Before uninstalling, restore any active trial and then restore any saved settings you want to undo. Switch back to another color theme before removing the example theme. The first command removes the sample theme only if you installed it using the example IDs. The second removes the design tool.
 
 ```sh
 code --uninstall-extension local-preview.night-shift
@@ -139,7 +145,7 @@ For native checks, use Node 24, run `npm ci --ignore-scripts` and install the br
 
 - `npm test` compiles and runs the story regression suite in `integration/regression/`. CI runs it on macOS, Windows and Linux with the locked Playwright Chromium build. Temporary theme libraries are removed after the tests.
 - `npm run test:e2e` exercises the compiled editor and file writer through a browser bridge. It checks keyboard editing, recovery, WCAG A/AA rules with axe, forced colors and narrow layouts. On the code sample, use the left and right arrows to explore tokens and Enter to inspect.
-- `npm run test:vscode` installs Light and Dark packages in an isolated profile, checks rendered backgrounds and restores the previous selection. It downloads VS Code Stable unless `VSCODE_EXECUTABLE_PATH` points to the desktop executable. On headless Linux use `xvfb-run -a npm run test:vscode`.
+- `npm run test:vscode` installs Light and Dark packages in an isolated profile, checks rendered backgrounds, restarts VS Code with the same profile and verifies persistent settings and restoration. It downloads VS Code Stable unless `VSCODE_EXECUTABLE_PATH` points to the desktop executable. On headless Linux use `xvfb-run -a npm run test:vscode`.
 
 CI schedules regression, offline Marketplace, browser and native checks on Windows, macOS and Linux. The native suite loads the design tool from source. Full automation of the installed editor journey remains open under TA-20. The performance scenario measures the 95th percentile across 100 preview updates after warmup and 30 saves using 246 colors, 241 syntax rules and three semantic styles. The preview target is below 50 ms from input to the next animation frame with the expected color. Disk verification and the full save round trip are reported separately. Frame timing approximates paint latency. Automated accessibility scans still require manual screen reader and usability follow-up.
 

@@ -39,9 +39,9 @@ Open a standard `WebviewPanel` for the designer. A document editor whose persist
 - Treat theme text as data. Use text nodes and validated color values. Reject dangerous object paths and unbounded structures. Use a restrictive content security policy starting with `default-src 'none'`, local resource roots limited to packaged assets, nonce-authorized scripts, no external scripts, fonts or network calls. Disable command URIs. Never pass the VS Code API handle to page globals.
 - Use VS Code CSS variables and theme classes for the shell. Scope the authored palette to the sample. No account, telemetry, automatic network traffic or global theme mutation is needed for editing.
 
-## Temporary profile changes
+## Profile changes
 
-A session owns a local lock and a recovery record in extension storage. Before updating settings, record the original values and whether they existed. Update only the selected base’s bracketed section in `workbench.colorCustomizations`, `editor.tokenColorCustomizations` and `editor.semanticTokenColorCustomizations`, then change `workbench.colorTheme`. Keep the first baseline across Apply calls. Serialize Apply and Restore. During cleanup compare each current value with the recorded applied value before restoring it. Preserve unrelated keys and remove formerly absent settings when empty.
+A session owns a local lock and a recovery record in extension storage. Before updating settings, record the original values and whether they existed. Update only the selected base’s bracketed section in `workbench.colorCustomizations`, `editor.tokenColorCustomizations` and `editor.semanticTokenColorCustomizations`, then change `workbench.colorTheme`. Keep the first baseline across Apply to Session calls. Apply to Settings first unwinds any temporary trial. After all writes succeed, promote the recovery record to a single persistent undo record. Startup recovers only unfinished or temporary writes. Manual Restore consumes a trial before a saved undo point. Serialize Apply and Restore. During cleanup compare each current value with the recorded applied value before restoring it. Preserve unrelated keys and remove formerly absent settings when empty.
 
 ## Evidence
 

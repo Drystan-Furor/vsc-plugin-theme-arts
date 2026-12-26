@@ -13,15 +13,20 @@ footer { position:fixed; bottom:0; right:0; left:0; z-index:6; display:flex; ali
 #applyStatus { overflow-wrap:anywhere; max-height:4.5em; overflow:auto }
 #apply { flex:none; background:var(--vscode-button-background,#005a9e); color:var(--vscode-button-foreground,white) }
 #apply:hover { background:var(--vscode-button-hoverBackground,#004578) }
-#restore { flex:none }
-@media (max-width:680px) {
+#restore,#applySession { flex:none }
+@media (max-width:820px) {
     footer { flex-wrap:wrap; gap:4px 8px }
     #publish { width:100% }
     #applyStatus:not(:empty) { width:100%; max-height:3em; text-align:right }
     body { padding-bottom:168px }
     main * { scroll-margin-bottom:168px }
 }
-#restore:disabled,#apply:disabled { opacity:.6; cursor:default }
+@media (max-width:480px) {
+    #publish { width:auto }
+    #applyStatus:not(:empty) { order:-1 }
+    #applySession,#apply { width:calc(50% - 4px); padding-inline:2px }
+}
+footer button:disabled { opacity:.6; cursor:default }
 header { position:sticky; top:0; background:inherit; z-index:5; border-bottom:1px solid var(--line); padding:14px 0; flex-wrap:wrap }
 h1,h2 { margin:0; font-size:18px; font-weight:550; overflow-wrap:anywhere }
 h1 { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:55% }

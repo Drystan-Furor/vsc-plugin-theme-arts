@@ -235,8 +235,10 @@ test('external changes survive a conflicting save and reopening the draft', asyn
 test('TA-17 Apply uses only the saved revision and keeps later edits local', async t => {
     const { open, file } = await library(t);
     const applied = [];
-    const { page } = await open(bytes => applied.push(JSON.parse(bytes)));
-    const button = page.getByRole('button', { name: 'Apply to VS Code', exact: true });
+    const { page } = await open((bytes, mode) => applied.push({ ...JSON.parse(bytes), mode }));
+    const button = page.getByRole('button', { name: 'Apply to Settings', exact: true });
+    const temporary = page.getByRole('button', { name: 'Apply to Session', exact: true });
+    assert.equal(await temporary.count(), 1);
     assert.equal(await button.count(), 1);
     await page.setViewportSize({ width: 320, height: 450 });
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -244,17 +246,20 @@ test('TA-17 Apply uses only the saved revision and keeps later edits local', asy
     assert(box.x + box.width >= 295 && box.y + box.height >= 425 && box.y + box.height <= 450);
     await page.fill('#hex', '#12');
     assert(await button.isDisabled());
+    assert(await temporary.isDisabled());
     await page.fill('#hex', '#123456');
     assert.equal(applied.length, 0);
     await button.click();
     await page.waitForFunction(() => document.querySelector('#applyStatus').textContent.includes('Applied'));
+    assert.equal(applied[0].mode, 'settings');
     assert.equal(applied[0].colors['editor.background'], '#123456');
     await page.fill('#hex', '#abcdef');
     await page.press('#hex', 'Enter');
     await page.waitForFunction(() => window.saved === 2);
     assert.equal(applied.length, 1);
-    await button.click();
+    await temporary.click();
     await page.waitForFunction(() => document.querySelector('#applyStatus').textContent.includes('Applied'));
+    assert.equal(applied[1].mode, 'session');
     assert.equal(applied[1].colors['editor.background'], '#abcdef');
     await fs.writeFile(file, '{}');
     await button.click();
@@ -273,7 +278,7 @@ test('TA-18 Restore works with an unfinished edit and leaves the draft intact', 
     assert.equal(await restore.count(), 1);
     await page.setViewportSize({ width: 320, height: 450 });
     await page.fill('#hex', '#123456');
-    await page.click('#apply');
+    await page.click('#applySession');
     await page.waitForFunction(() => document.querySelector('#applyStatus').textContent.includes('Applied'));
     await page.fill('#hex', '#12');
     assert(await page.isDisabled('#apply'));

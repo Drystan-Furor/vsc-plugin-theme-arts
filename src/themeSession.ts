@@ -39,13 +39,15 @@ export class ThemeSession {
     private lock?: Awaited<ReturnType<typeof acquire>>;
     private changes: Change[] = [];
     private readonly file: string;
+    private readonly saved: string;
     private pending: Promise<unknown> = Promise.resolve();
 
     constructor(private dir: string) {
         this.file = join(dir, 'session.json');
+        this.saved = join(dir, 'previous-settings.json');
     }
 
-    apply(bytes: Buffer) {
+    apply(bytes: Buffer, mode: 'session' | 'settings') {
         return this.pending = this.pending.catch(() => {}).then(async () => {
             const theme = reviewTheme(bytes);
             if (workspace.getConfiguration().inspect(selection)?.workspaceValue !== undefined) {
@@ -64,6 +66,8 @@ export class ThemeSession {
                 [selection]: label
             };
             try {
+                // A temporary preview must never become the persistent undo point.
+                if (mode === 'settings' && this.changes.length) await this.reset(false);
                 const updates: Change[] = [];
                 for (const [key, applied] of Object.entries(values)) {
                     const target = key === selection ? undefined : scope;
@@ -80,10 +84,20 @@ export class ThemeSession {
                     }
                     updates.push(change);
                 }
+                if (mode === 'settings' && updates.every(change => isDeepStrictEqual(change.before, change.applied))) {
+                    this.changes = [];
+                    return this.release();
+                }
                 // Record both revisions before writing so interrupted updates can be undone.
                 await stage(this.dir, Buffer.from(JSON.stringify(this.changes)), temp => fs.rename(temp, this.file));
                 for (const change of updates) await write(change, change.applied);
                 for (const change of updates) delete change.previous;
+                if (mode === 'settings') {
+                    // Only a fully applied snapshot survives startup recovery.
+                    await fs.rename(this.file, this.saved);
+                    this.changes = [];
+                    await this.release();
+                }
             } catch (error) {
                 await this.reset();
                 throw error;
@@ -93,12 +107,27 @@ export class ThemeSession {
 
     restorePrevious() {
         return this.pending = this.pending.catch(() => {}).then<string>(async () => {
-            if (!this.lock) return 'No Theme Arts theme to restore in this window.';
-            const original = this.changes.find(change => change.key === selection);
-            const selected = read(selection) === original?.applied;
-            await this.reset(false);
-            await this.release();
-            return selected ? 'Previous theme restored.' : 'Kept your manually selected theme.';
+            const temporary = !!this.lock;
+            if (!temporary) {
+                try {
+                    await fs.stat(this.saved);
+                } catch (error) {
+                    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 'No Theme Arts theme to restore in this window.';
+                    throw error;
+                }
+                await this.recover();
+                if (!this.lock) throw new Error('Another window is using this profile for Theme Arts.');
+            }
+            try {
+                if (!temporary) this.changes = await this.readChanges(this.saved);
+                const original = this.changes.find(change => change.key === selection);
+                const selected = read(selection) === original?.applied;
+                await this.reset(false, temporary ? this.file : this.saved);
+                return selected ? 'Previous theme restored.' : 'Kept your manually selected theme.';
+            } finally {
+                if (!temporary) this.changes = [];
+                if (!this.changes.length) await this.release();
+            }
         });
     }
 
@@ -126,14 +155,7 @@ export class ThemeSession {
         this.lock = await acquire(this.dir, 'session', async () => true);
         if (!this.lock) return;
         try {
-            const changes: Change[] = JSON.parse(await fs.readFile(this.file, 'utf8'));
-            for (const { key, scope } of changes) {
-                if (key === selection ? scope !== undefined :
-                    ![colors, syntax, semantic].includes(key) || !['[Theme Arts Dark]', '[Theme Arts Light]'].includes(scope!)) {
-                    throw new Error('Invalid Theme Arts session record.');
-                }
-            }
-            this.changes = changes;
+            this.changes = await this.readChanges(this.file);
             await this.reset(false);
         } catch (error) {
             if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
@@ -142,7 +164,18 @@ export class ThemeSession {
         }
     }
 
-    private async reset(release = true) {
+    private async readChanges(file: string) {
+        const changes: Change[] = JSON.parse(await fs.readFile(file, 'utf8'));
+        for (const { key, scope } of changes) {
+            if (key === selection ? scope !== undefined :
+                ![colors, syntax, semantic].includes(key) || !['[Theme Arts Dark]', '[Theme Arts Light]'].includes(scope!)) {
+                throw new Error('Invalid Theme Arts settings record.');
+            }
+        }
+        return changes;
+    }
+
+    private async reset(release = true, file = this.file) {
         try {
             for (const change of [...this.changes].reverse()) {
                 const current = read(change.key);
@@ -152,7 +185,7 @@ export class ThemeSession {
                     await write(change, change.before);
                 }
             }
-            await fs.rm(this.file, { force: true });
+            await fs.rm(file, { force: true });
             this.changes = [];
         } finally {
             if (release) await this.release();

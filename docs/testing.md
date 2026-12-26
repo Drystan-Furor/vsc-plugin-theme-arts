@@ -46,7 +46,7 @@ The GitHub Actions workflow runs the first four suites on Ubuntu, Windows and ma
 | TA-11–12 | Duplicate names, ordered scopes, empty styles, language modifiers, semantic overrides on and off | Compare selected examples against VS Code’s token inspector with a known language provider |
 | TA-13–14 | Build and inspect a real VSIX offline. Verify exact theme and manifest, then install into disposable profiles | Select both bases and restore previous theme. Confirm no editor dependency. |
 | TA-15–16 | Simulated process and network outcomes, redacted errors, package digest mismatch, cancellation and timeout reconciliation | Verify the actual credential provider separately. A public release requires the author’s explicit confirmation and never runs as a test side effect. |
-| TA-17–18 | Apply, edit isolation, reapply, restore, manual theme preservation and simulated interruption | Verify shutdown, restart and Settings Sync effects with disposable profiles. |
+| TA-17–18, TA-28 | Settings across two VS Code launches, Apply, edit isolation, reapply, restore, manual theme preservation and simulated interruption | Verify shutdown, restart and Settings Sync effects with disposable profiles. |
 | TA-19 | Tracked regression harness and three-platform workflow | Repeat on a clean checkout and record the actual CI results. |
 | TA-20–21 | Installer build and individual workflow tests | The complete installed-editor journey remains open. Use the protocol below. |
 | TA-22–23 | Keyboard, axe, narrow layout, timing, six starters and rendered preset colors | Check screen readers, zoom and actual installed colors. |

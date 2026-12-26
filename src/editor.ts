@@ -24,7 +24,7 @@ type Writer = Awaited<ReturnType<typeof acquire>>;
 
 export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: Awaited<ReturnType<Recovery['open']>>,
     writer: Writer, claim: () => Promise<Writer>, state: vscode.Memento,
-    histories: Map<string, { base: string; history: ColorHistory }>, apply: (bytes: Buffer) => Promise<void>,
+    histories: Map<string, { base: string; history: ColorHistory }>, apply: (bytes: Buffer, mode: 'session' | 'settings') => Promise<void>,
     restore: () => Promise<string>) {
     let session = randomUUID();
     let closed = false;
@@ -203,11 +203,13 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
                 .catch(error => send('restoreResult', revision, String(error)));
         }
         if (message.kind === 'apply' && message.id === revision) {
+            const mode = message.mode;
+            if (mode !== 'session' && mode !== 'settings') return;
             const requested = revision;
             return tail.then(async () => {
                 if (requested !== revision || message.session !== session) throw new Error('Theme changed. Apply again.');
-                await apply(await snapshot());
-                send('applyResult', requested, 'Applied for this session');
+                await apply(await snapshot(), mode);
+                send('applyResult', requested, mode === 'settings' ? 'Applied to settings' : 'Applied for this session');
             }).catch(error => send('applyResult', requested, String(error)));
         }
         if ((!writer && message.kind === 'reload') ||
@@ -425,7 +427,8 @@ ${workbench(dark)}
 <button id="publish" disabled>Publish theme to marketplace</button>
 <span id="applyStatus" role="status"></span>
 <button id="restore" disabled aria-label="Restore Previous Theme" title="Restore Previous Theme">Restore</button>
-<button id="apply" disabled title="Apply for this session only">Apply to VS Code</button></footer>
+<button id="applySession" disabled title="Restore automatically when this window closes">Apply to Session</button>
+<button id="apply" disabled title="Keep this theme in your VS Code profile across restarts">Apply to Settings</button></footer>
 <script nonce="${nonce}">${script}</script>
 </body></html>`;
 }

@@ -38,10 +38,13 @@ async function main() {
         } else {
             await promisify(execFile)(cli, install);
         }
-        await runTests({
-            vscodeExecutablePath, launchArgs, extensionDevelopmentPath: path.resolve(__dirname, '..'),
-            extensionTestsPath: path.join(__dirname, 'vscode.e2e.cjs'), extensionTestsEnv: { ARTS_TEST_DIR: dir }
-        });
+        for (const phase of ['initial', 'restart']) {
+            await runTests({
+                vscodeExecutablePath, launchArgs: [...launchArgs], extensionDevelopmentPath: path.resolve(__dirname, '..'),
+                extensionTestsPath: path.join(__dirname, 'vscode.e2e.cjs'),
+                extensionTestsEnv: { ARTS_TEST_DIR: dir, ARTS_TEST_PHASE: phase }
+            });
+        }
         console.log(await fs.readFile(path.join(dir, 'verified.txt'), 'utf8'));
     } finally {
         await fs.rm(dir, { recursive: true, force: true, maxRetries: 5 });

@@ -12,7 +12,7 @@ exports.run = async () => {
     const available = await commands.getCommands();
     for (const { command } of editor.packageJSON.contributes.commands) assert(available.includes(command), command);
     assert(available.includes('themeArts.restoreTheme'), 'TA-18 Restore command missing');
-    await commands.executeCommand('themeArts.restoreTheme');
+    if (process.env.ARTS_TEST_PHASE === 'initial') await commands.executeCommand('themeArts.restoreTheme');
     const config = workspace.getConfiguration('workbench');
     const prior = config.inspect('colorTheme').globalValue;
     const settings = path.join(dir, 'profile', 'User', 'settings.json');
@@ -36,6 +36,35 @@ exports.run = async () => {
             panel.dispose();
         }
     }
+    const { ThemeSession } = require('../out/themeSession');
+    const storage = path.join(dir, 'session');
+    const read = key => workspace.getConfiguration().inspect(key).globalValue;
+    const colors = { 'statusBar.background': '#123abc' };
+    if (process.env.ARTS_TEST_PHASE === 'restart') {
+        const restarted = new ThemeSession(storage);
+        await restarted.restore();
+        assert.equal(read('workbench.colorTheme'), 'Theme Arts Dark');
+        await checkBackground('rgb(52, 86, 120)');
+        assert.equal(read('editor.tokenColorCustomizations')['[Theme Arts Dark]'].textMateRules[0].scope, 'comment');
+        assert.equal(read('editor.semanticTokenColorCustomizations')['[Theme Arts Dark]'].rules.variable, '#abcdef');
+        await restarted.apply(Buffer.from(JSON.stringify({ type: 'light', name: 'Trial' })), 'session');
+        await restarted.restorePrevious();
+        await checkBackground('rgb(52, 86, 120)');
+        await restarted.restorePrevious();
+        assert.equal(read('workbench.colorTheme'), 'Arts light');
+        assert.deepEqual(read('workbench.colorCustomizations'), colors);
+        assert.equal(read('editor.tokenColorCustomizations'), undefined);
+        assert.equal(read('editor.semanticTokenColorCustomizations'), undefined);
+        await checkBackground('rgb(255, 238, 221)');
+        assert.match(await restarted.restorePrevious(), /No .*theme/i);
+        await restarted.apply(Buffer.from(JSON.stringify({ type: 'light', name: 'Saved' })), 'settings');
+        await config.update('colorTheme', 'Arts dark', true);
+        await restarted.restorePrevious();
+        assert.equal(read('workbench.colorTheme'), 'Arts dark');
+        assert.deepEqual(read('workbench.colorCustomizations'), colors);
+        await fs.writeFile(path.join(dir, 'verified.txt'), 'Settings persisted across restart and restored on VS Code ' + vscode.version);
+        return;
+    }
     for (const [type, expected] of [['dark', 'rgb(18, 52, 86)'], ['light', 'rgb(255, 238, 221)']]) {
         const ext = extensions.getExtension('testauthor.test-' + type);
         assert.equal(await fs.realpath(path.dirname(ext.extensionPath)), await fs.realpath(path.join(dir, 'themes')));
@@ -51,22 +80,18 @@ exports.run = async () => {
         assert.equal(workspace.getConfiguration('workbench').inspect('colorTheme').globalValue, prior);
     }
     // TA-17 uses the profile only for the lifetime of the editor session.
-    const { ThemeSession } = require('../out/themeSession');
-    const storage = path.join(dir, 'session');
     const session = new ThemeSession(storage);
-    const colors = { 'statusBar.background': '#123abc' };
     await config.update('colorCustomizations', colors, true);
-    const read = key => workspace.getConfiguration().inspect(key).globalValue;
-    const apply = (type, color, target = session) => target.apply(Buffer.from(JSON.stringify({
+    const apply = (type, color, target = session, mode = 'session') => target.apply(Buffer.from(JSON.stringify({
         type, name: 'Session', colors: { 'editor.background': color },
         tokenColors: [{ scope: 'comment', settings: { foreground: '#112233' } }],
         semanticHighlighting: true, semanticTokenColors: { variable: '#abcdef' }
-    })));
+    })), mode);
     await apply('dark', '#123456');
     await checkBackground('rgb(18, 52, 86)');
     const other = new ThemeSession(storage);
     await other.restore();
-    await assert.rejects(other.apply(Buffer.from(JSON.stringify({ type: 'dark', name: 'Other' }))), /Another window/);
+    await assert.rejects(other.apply(Buffer.from(JSON.stringify({ type: 'dark', name: 'Other' })), 'session'), /Another window/);
     await apply('dark', '#345678');
     await checkBackground('rgb(52, 86, 120)');
     assert.equal(read('workbench.colorCustomizations')['[Theme Arts Dark]']['editor.background'], '#345678');
@@ -83,7 +108,7 @@ exports.run = async () => {
     assert.equal(read('editor.tokenColorCustomizations'), undefined);
     assert.equal(read('editor.semanticTokenColorCustomizations'), undefined);
     const fresh = new ThemeSession(storage);
-    await fresh.apply(Buffer.from(JSON.stringify({ type: 'dark', name: 'New' })));
+    await fresh.apply(Buffer.from(JSON.stringify({ type: 'dark', name: 'New' })), 'session');
     await config.update('colorTheme', 'Arts light', true);
     await fresh.restorePrevious();
     assert.equal(read('workbench.colorTheme'), 'Arts light');
@@ -98,5 +123,13 @@ exports.run = async () => {
     assert.equal(read('editor.semanticTokenColorCustomizations'), undefined);
     assert.match(await fresh.restorePrevious(), /No .*theme/i);
     assert.equal(read('workbench.colorTheme'), 'Arts light');
-    await fs.writeFile(path.join(dir, 'verified.txt'), 'Light and dark applied and restored on VS Code ' + vscode.version);
+    // TA-28 A persistent choice made during a session replaces only the selected base.
+    await apply('light', '#654321', fresh);
+    await apply('dark', '#345678', fresh, 'settings');
+    // Clicking twice must not replace the only undo point with the same design.
+    await apply('dark', '#345678', fresh, 'settings');
+    await fresh.restore();
+    assert.equal(read('workbench.colorTheme'), 'Theme Arts Dark');
+    assert.equal(read('workbench.colorCustomizations')['[Theme Arts Light]'], undefined);
+    await checkBackground('rgb(52, 86, 120)');
 };

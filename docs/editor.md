@@ -5,7 +5,7 @@
 1. Run **Theme Arts: New Theme** in the Command Palette, select Light or Dark, pick a starter and name it. The input previews the filename. Open Theme lists saved designs. Import Theme creates an independent copy without applying a starter.
 2. In Workbench, click a tab in the miniature window, choose its background role and enter `#172334`. Observe the sample before pressing Enter. Finish the edit and wait for **Saved**. Close and reopen the same theme to check it.
 3. Switch to Syntax for ordered TextMate rules or Semantic for selector styles. Use [the color controls](colors.md) to edit the selected target. A failed write shows **Not saved** with [recovery actions](autosave.md).
-4. **Apply to VS Code** tries the verified design temporarily. **Package Theme** exports a separate theme extension. **Publish theme to marketplace** checks that export and opens [release guidance](publishing.md).
+4. **Apply to Settings** saves the verified design across restarts. **Apply to Session** tries it temporarily. **Package Theme** exports a separate theme extension. **Publish theme to marketplace** checks that export and opens [release guidance](publishing.md).
 
 ## Starter palettes
 
@@ -39,9 +39,9 @@ For syntax, map Comments to `comment` using muted, Keywords to `keyword` and `st
 
 ## Apply and Restore
 
-Editing affects only the miniature workbench. **Apply to VS Code** uses the clean saved design and sets the profile theme to **Theme Arts Light** or **Theme Arts Dark**. Another window using this profile may see it and Settings Sync may copy it. A workspace theme override or another live session owner blocks application.
+Editing affects only the miniature workbench. Each Apply button uses the clean saved design and sets the profile theme to **Theme Arts Light** or **Theme Arts Dark**. Another window using this profile may see it and Settings Sync may copy it. A workspace theme override or another live session owner blocks application.
 
-Keep the first baseline across repeated applications. Closing the tab leaves the session active. Click **Restore** or run **Theme Arts: Restore Previous Theme** in that window. Preserve manual changes and leave the draft alone. Window shutdown or reload attempts cleanup. Startup retries interrupted cleanup. Restore before uninstalling.
+Keep the first baseline across repeated session applications. Applying to Settings ends the trial and saves one undo point from the pre-trial profile. Restore ends a trial first, then a second Restore can undo the persistent choice even after restart. Closing the tab leaves the session active. Click **Restore** or run **Theme Arts: Restore Previous Theme** in that window. Preserve manual changes and leave the draft alone. Window shutdown or reload cleans up only temporary changes. Startup retries interrupted cleanup. Restore before uninstalling.
 
 ## Layout and selection
 
