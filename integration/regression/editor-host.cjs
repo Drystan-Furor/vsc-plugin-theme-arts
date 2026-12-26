@@ -21,7 +21,7 @@ const window = {
     },
     showInputBox: () => names.shift(),
     showErrorMessage: (m) => errors.push(m),
-    showQuickPick: (items) => items.find((x) => x.label === pick),
+    showQuickPick: (items, options) => options.title === 'New Theme' ? items[0] : items.find((x) => x.label === pick),
     createWebviewPanel: (_, title) => {
         const p = {
             title,

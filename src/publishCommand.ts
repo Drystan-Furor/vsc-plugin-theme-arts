@@ -1,7 +1,7 @@
-import { env, Memento, Uri, window, workspace } from 'vscode';
+import { commands, env, Memento, Uri, window, workspace } from 'vscode';
 import { release } from './marketplace';
 import { rehearse } from './rehearsal';
-import { digest, packageFiles, reviewedPackage, Snapshot } from './reviewedPackage';
+import { digest, packageFiles, PackageRequired, reviewedPackage, Snapshot } from './reviewedPackage';
 import { packagingTool } from './packageTheme';
 
 function marketplaceEnabled() {
@@ -10,11 +10,25 @@ function marketplaceEnabled() {
 }
 
 export async function publishTheme(snapshot: Snapshot, state: Memento) {
-    const pkg = await reviewedPackage(snapshot, state);
+    let pkg;
+    try {
+        pkg = await reviewedPackage(snapshot, state);
+    } catch (error) {
+        if (!(error instanceof PackageRequired)) throw error;
+        const pack = 'Package Theme';
+        const choice = await window.showInformationMessage('Package your theme before publishing', {
+            modal: true,
+            detail: error.message + '\n\nCreate a local VSIX with your publisher ID, listing details and license. ' +
+                'Then click Publish theme to marketplace again to enter your access token and review the release. Nothing is uploaded during packaging.'
+        }, pack);
+        if (choice === pack) await commands.executeCommand('themeArts.packageTheme');
+        return;
+    }
     await packagingTool();
     const publisher = pkg.id.split('.')[0];
     const enabled = marketplaceEnabled();
     const publish = 'Publish theme to marketplace';
+    const enable = 'Enable and continue';
     const detail = [
         pkg.id + ' v' + pkg.version, pkg.path,
         'Publisher · ' + publisher,
@@ -23,21 +37,30 @@ export async function publishTheme(snapshot: Snapshot, state: Memento) {
             ...await packageFiles(await pkg.recheck()), 'SHA-256 · ' + pkg.digest,
             'Open Marketplace Manager is an alternative for manual uploads in your browser.'
         ] : [
-            'Live publishing is disabled. To enable publishing in a trusted window, open User Settings and search for themeArts.enableMarketplacePublishing.'
+            'Live publishing is disabled.',
+            workspace.isTrusted
+                ? 'Enable and continue turns on Marketplace publishing on this machine and opens a masked token prompt. ' +
+                    'You will review the release before any upload. You can turn this off in User Settings under themeArts.enableMarketplacePublishing.'
+                : 'Restricted Mode allows offline rehearsal only. Open your theme in a trusted VS Code window to publish.'
         ])
     ].join('\n');
     const start = 'Review local rehearsal';
     const open = 'Open Marketplace Manager';
-    const title = enabled ? 'Publish theme to marketplace' : 'Publish Theme · Offline only';
-    const choice = await window.showInformationMessage(title, { modal: true, detail }, ...(enabled ? [publish, open] : []), start);
-    if (enabled && choice === publish) {
+    const actions = enabled ? [publish, open] : workspace.isTrusted ? [enable] : [];
+    const choice = await window.showInformationMessage(publish, { modal: true, detail }, ...actions, start);
+    if (choice === enable && !enabled && workspace.isTrusted) {
+        await workspace.getConfiguration('themeArts').update('enableMarketplacePublishing', true, true);
+    }
+    if ((enabled && choice === publish) || (!enabled && choice === enable)) {
         const checkEnabled = () => {
             if (!marketplaceEnabled()) throw new Error('Marketplace publishing is disabled.');
         };
         checkEnabled();
         const token = await window.showInputBox({
-            password: true, title: 'Marketplace access for ' + publisher,
-            prompt: 'Azure DevOps personal access token · All accessible organizations · Marketplace (Manage). Used only for this release.'
+            password: true, ignoreFocusOut: true, title: 'Marketplace access for ' + publisher,
+            placeHolder: 'Paste your Azure DevOps personal access token (PAT)',
+            prompt: '[Create a token](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#get-a-personal-access-token) ' +
+                'for All accessible organizations with Marketplace (Manage). Press Enter to verify access. The token is used once and never saved.'
         });
         if (!token?.trim()) return;
         const result = await release(pkg, state, token.trim(), checkEnabled, async detail => {

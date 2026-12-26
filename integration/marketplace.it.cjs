@@ -303,7 +303,9 @@ test('Direct Marketplace release requires a fresh masked PAT and final review of
             return { extensionName: listing.name, versions: [{ version: listing.version }] };
         });
     }
-    await assert.rejects(publishTheme(snapshot, { get: () => undefined }), /Package Theme/);
+    await publishTheme(snapshot, { get: () => undefined });
+    assert(dialogs.at(-1).includes('Package Theme'));
+    assert.equal(prompts.length, 0);
     api.workspace.isTrusted = false;
     await run();
     api.workspace.isTrusted = true;
@@ -362,4 +364,62 @@ test('Direct Marketplace release requires a fresh masked PAT and final review of
     assert(prompts.every(options => options.password && !options.value));
     assert(!JSON.stringify([dialogs, prompts, state.get('marketplace.' + receipt.id.toLowerCase() + '.' + receipt.version)]).includes(token));
     assert.deepEqual(await fs.readFile(receipt.path), archive);
+});
+
+test('First release offers separate packaging, explicit opt-in and a masked credential prompt', async t => {
+    const { state, snapshot, receipt } = await fixture(t);
+    const calls = [], prompts = [], dialogs = [];
+    let enabled = false;
+    const api = {
+        workspace: {
+            isTrusted: true,
+            getConfiguration: () => ({
+                inspect: () => ({ globalValue: enabled }),
+                update: async (key, value, global) => {
+                    assert.equal(key, 'enableMarketplacePublishing');
+                    assert.equal(global, true);
+                    enabled = value;
+                }
+            })
+        },
+        commands: { executeCommand: id => calls.push(id) },
+        window: {
+            showInformationMessage: (title, options, ...actions) => {
+                dialogs.push({ title, options, actions });
+                return actions.find(item => ['Package Theme', 'Enable and continue', 'Publish theme to marketplace'].includes(item));
+            },
+            showInputBox: options => { prompts.push(options); }
+        }
+    };
+    const Module = require('node:module');
+    const original = Module._load;
+    delete require.cache[require.resolve('../out/publishCommand')];
+    Module._load = function (id, ...args) {
+        return id === 'vscode' ? api : original.call(this, id, ...args);
+    };
+    let publishTheme;
+    try {
+        ({ publishTheme } = require('../out/publishCommand'));
+    } finally {
+        Module._load = original;
+    }
+    await publishTheme(snapshot, { get: () => undefined });
+    assert.deepEqual(calls, ['themeArts.packageTheme']);
+    assert.equal(enabled, false);
+    api.workspace.isTrusted = false;
+    await publishTheme(snapshot, state);
+    assert(!dialogs.at(-1).actions.includes('Enable and continue'));
+    assert.equal(prompts.length, 0);
+    api.workspace.isTrusted = true;
+    await publishTheme(snapshot, state);
+    assert.equal(enabled, true);
+    assert.equal(prompts.length, 1);
+    assert(prompts[0].password);
+    assert.match(prompts[0].title, /SmokeStudio/);
+    assert.match(prompts[0].prompt, /Marketplace .*Manage/);
+    assert.match(prompts[0].prompt, /https:\/\//);
+    await fs.unlink(receipt.path);
+    await publishTheme(snapshot, state);
+    assert.equal(calls.length, 2);
+    assert.equal(prompts.length, 1);
 });

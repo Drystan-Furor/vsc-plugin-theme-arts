@@ -14,7 +14,7 @@ const window = {
     showErrorMessage: (m) => errors.push(m),
     showInformationMessage: () => 'Dark',
     showInputBox: () => 'Night',
-    showQuickPick: (items) => items.find((x) => x.label === 'Night'),
+    showQuickPick: (items, options) => options.title === 'New Theme' ? items[0] : items.find((x) => x.label === 'Night'),
     showSaveDialog: () => ({
         scheme: 'file',
         fsPath: mode === 'export-original' ? target : path.join(home, 'copy.json')

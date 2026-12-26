@@ -296,3 +296,19 @@ test('Publish theme to marketplace routes a saved editor to the native command',
     await publish.click();
     assert.deepEqual(published, ['themeArts.publishTheme']);
 });
+
+test('Starter palettes render their workbench and syntax colors in the miniature editor', async t => {
+    const { startingPalettes } = require('../out/palettes');
+    for (const mode of ['light', 'dark']) {
+        for (const { theme } of startingPalettes(mode)) {
+            if (!theme) continue;
+            const { page, close } = await (await library(t, mode, theme)).open();
+            const rgb = hex => 'rgb(' + hex.slice(1).match(/../g).map(pair => parseInt(pair, 16)).join(', ') + ')';
+            const background = await page.locator('pre').first().evaluate(el => getComputedStyle(el).backgroundColor);
+            const keyword = await page.locator('pre em').first().evaluate(el => getComputedStyle(el).color);
+            assert.equal(background, rgb(theme.colors['editor.background']));
+            assert.equal(keyword, rgb(theme.tokenColors.find(rule => rule.name === 'Keywords').settings.foreground));
+            await close();
+        }
+    }
+});

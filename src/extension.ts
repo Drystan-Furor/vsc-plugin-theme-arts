@@ -1,3 +1,4 @@
+import { startingPalettes } from './palettes';
 import { ThemeSession } from './themeSession';
 import { publishTheme } from './publishCommand';
 import { useTheme } from './useTheme';
@@ -38,6 +39,14 @@ async function newTheme(dir: string, source?: Partial<Theme>) {
         if (!mode) return;
         type = mode === 'Dark' ? 'dark' : 'light';
     }
+    let initial = source;
+    if (!source) {
+        const palette = await window.showQuickPick(startingPalettes(type), {
+            title: 'New Theme', placeHolder: 'Choose a ' + type + ' starting palette. You can edit every color later.'
+        });
+        if (!palette) return;
+        initial = palette.theme;
+    }
     let prompt = 'Enter a theme name';
     let name = source?.name;
     if (name) {
@@ -62,7 +71,7 @@ async function newTheme(dir: string, source?: Partial<Theme>) {
         });
         if (name === undefined) return;
         try {
-            return await create(dir, name, type, source);
+            return await create(dir, name, type, initial);
         } catch (error) {
             if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
             prompt = filename(name) + ' already exists. Choose another name.';

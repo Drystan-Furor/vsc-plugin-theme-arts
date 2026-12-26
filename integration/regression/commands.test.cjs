@@ -13,7 +13,7 @@ const commands = {},
     names = [],
     modes = [],
     errors = [];
-let pick;
+let pick, palette = 'VS Code Standard';
 const window = {
     showInformationMessage: (_, options) => {
         assert(options.modal);
@@ -21,7 +21,7 @@ const window = {
     },
     showInputBox: () => names.shift(),
     showErrorMessage: (m) => errors.push(m),
-    showQuickPick: (items) => items.find((x) => x.label === pick),
+    showQuickPick: (items, options) => options.title === 'New Theme' ? items.find(item => item.label === palette) : items.find((x) => x.label === pick),
     createWebviewPanel: (_, title) => {
         const p = {
             title,
@@ -278,4 +278,44 @@ test('TA-04 read-only reload and conflict controls', async (t) => {
     await reply('saved', 0, '#333333');
     assert.equal(await input.inputValue(), '#333333');
     assert(await input.isEditable());
+});
+
+test('New Theme offers editable light and dark starters and cancels without writing', async () => {
+    const { reviewTheme } = require('../../out/listing');
+    const dir = path.join(home, 'theme-arts');
+    palette = undefined;
+    modes.push('Dark');
+    names.push('Cancelled');
+    await create();
+    assert(!fs.existsSync(path.join(dir, 'cancelled.json')));
+    names.length = 0;
+    for (const [label, dark, light] of [
+        ['VS Code Standard', undefined, undefined],
+        ['Gruvbox', '#282828', '#fbf1c7'],
+        ['Darcula', '#2b2b2b', '#f7f8fa']
+    ]) {
+        for (const mode of ['Dark', 'Light']) {
+            palette = label;
+            const name = label.replaceAll(' ', '') + mode;
+            modes.push(mode);
+            names.push(name);
+            await create();
+            const file = path.join(dir, name.toLowerCase() + '.json');
+            const theme = reviewTheme(fs.readFileSync(file));
+            assert.equal(theme.type, mode.toLowerCase());
+            assert.equal(theme.colors['editor.background'], mode === 'Dark' ? dark : light);
+            if (dark) {
+                assert(theme.colors['sideBar.background']);
+                assert(theme.colors['terminal.background']);
+                assert(theme.tokenColors.some(rule => rule.scope.includes('keyword')));
+                assert(theme.tokenColors.some(rule => rule.scope.includes('string')));
+                const view = panels.at(-1).webview;
+                await view.send({ kind: 'ready' });
+                await view.send({ kind: 'edit', session: view.last.session, id: 1, base: 0, value: '#123456' });
+                const edited = reviewTheme(fs.readFileSync(file));
+                assert.equal(edited.colors['editor.background'], '#123456');
+                assert.deepEqual(edited.tokenColors, theme.tokenColors);
+            }
+        }
+    }
 });

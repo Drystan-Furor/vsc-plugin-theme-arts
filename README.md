@@ -42,10 +42,12 @@ The first command restores locked dependencies. The second compiles the editor, 
 
 ## First test in two minutes
 
-1. Open **⇧⌘P → Theme Arts: New Theme**. Choose **Dark**, enter **Night Shift** and press Return. Use another unique name if it already exists.
+1. Open **⇧⌘P → Theme Arts: New Theme**. Choose **Dark**, select **VS Code Standard**, enter **Night Shift** and press Return. Use another unique name if it already exists.
 2. In **Workbench**, search for `editor.background` and press Return. Enter `#172334` in **HEX** and press Return. The miniature editor should turn dark blue. Your actual VS Code window keeps its current theme.
 3. Search for `activityBar.inactiveForeground` and set it to `#86B7FF`. Try **Undo** and **Redo**. Wait for **Saved**.
 4. Close the Theme Arts tab. Run **Theme Arts: Open Theme**, choose **Night Shift** and search for `editor.background` again. Confirm the value is `#172334`.
+
+For a different starting point, choose **Gruvbox** or **Darcula** after selecting Light or Dark. Both include editable workbench colors and syntax rules. Darcula Light is a custom adaptation. **VS Code Standard** inherits the VS Code base theme, with approximate colors in the miniature preview. Importing an existing theme preserves its own palette.
 
 Theme Arts checks each saved file on disk. Names become lowercase filenames with spaces replaced by hyphens. Inspect the example in Terminal with these commands.
 
@@ -132,10 +134,10 @@ CI runs both checks on Windows, macOS and Linux. The performance scenario measur
 
 ## Marketplace publishing
 
-1. Run **Theme Arts: Package Theme** for the saved design. Use your actual publisher ID and a new stable version. Any subsequent change requires a new package.
-2. In a trusted window, enable `themeArts.enableMarketplacePublishing` in User Settings. This machine setting defaults to off. When disabled or in Restricted Mode, only the offline rehearsal is available.
-3. Click **Publish theme to marketplace** in the theme tab or run the same command in the Command Palette. Check the VSIX path and choose **Publish theme to marketplace** in the review dialog. **Open Marketplace Manager** remains available for manual releases.
-4. Enter an Azure DevOps personal access token for **All accessible organizations** with **Marketplace (Manage)** scope in the masked VS Code prompt. Theme Arts uses it for this attempt only. It checks the publisher role and existing versions with Microsoft before asking for final confirmation.
+1. Click **Publish theme to marketplace**. If the current design has no verified VSIX, choose **Package Theme**. [Find or create your publisher ID](https://marketplace.visualstudio.com/manage), complete the listing, select a license and save a new VSIX. Packaging stays local.
+2. Click **Publish theme to marketplace** again in a trusted window. On first use, **Enable and continue** turns on `themeArts.enableMarketplacePublishing` on this machine and opens the credential prompt. Restricted Mode allows offline rehearsal only.
+3. For later releases, check the package and choose **Publish theme to marketplace** in the review dialog. **Open Marketplace Manager** remains available for manual releases.
+4. Paste an [Azure DevOps personal access token](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#get-a-personal-access-token) for **All accessible organizations** with **Marketplace (Manage)** scope into the masked prompt. Press Enter to check access. Theme Arts never saves the token. Cancel with Escape.
 5. Review the account, public destination, publisher, ID, version, files and SHA-256 digest. **Publish publicly** sends the verified VSIX directly to Microsoft. Cancel before that step to keep the package local.
 
 Acceptance can precede public availability. If the result is unknown, check [Marketplace Manager](https://marketplace.visualstudio.com/manage) before attempting another release. Theme Arts never automatically retries an upload. An existing version requires a higher version.

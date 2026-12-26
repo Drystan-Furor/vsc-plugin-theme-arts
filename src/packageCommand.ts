@@ -34,7 +34,10 @@ export async function packageTheme(snapshot: () => Promise<Buffer>, state: Memen
     };
     for (const field of Object.keys(fields) as (keyof Listing)[]) {
         const value = await window.showInputBox({
-            title: 'Package Theme', prompt: fields[field], value: listing[field],
+            title: 'Package Theme', value: listing[field],
+            prompt: field === 'publisher'
+                ? 'Publisher ID · [Find or create your Marketplace publisher](https://marketplace.visualstudio.com/manage). Use local-preview for local testing.'
+                : fields[field],
             validateInput: input => problem(field, input)
         });
         if (value === undefined) return;
@@ -71,5 +74,5 @@ export async function packageTheme(snapshot: () => Promise<Buffer>, state: Memen
         await fs.rm(temp, { force: true });
     }
     await state.update('latest.' + filename(theme.name), receipt);
-    void window.showInformationMessage('Verified ' + theme.name + ' v' + listing.version + ' · ' + uri.fsPath + '. Run Theme Arts: Use Theme in VS Code.');
+    void window.showInformationMessage('Verified ' + theme.name + ' v' + listing.version + ' · ' + uri.fsPath + '. Use Theme in VS Code or click Publish theme to marketplace in your theme tab.');
 }

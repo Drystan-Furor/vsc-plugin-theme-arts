@@ -26,17 +26,22 @@ export async function packageFiles(archive: Buffer) {
     return files;
 }
 
+export class PackageRequired extends Error {}
+
 export async function reviewedPackage(snapshot: Snapshot, state: Memento) {
     const bytes = await snapshot();
     const theme = reviewTheme(bytes);
     const receipt = state.get<Receipt>('latest.' + filename(theme.name));
-    if (!receipt || receipt.revision !== digest(bytes)) throw new Error('Run Package Theme for this saved revision first.');
+    if (!receipt || receipt.revision !== digest(bytes)) throw new PackageRequired('Run Package Theme for this saved revision first.');
 
     const read = async () => {
-        const stat = await fs.lstat(receipt.path);
-        if (!stat.isFile() || stat.size > 8 * 1024 * 1024) throw new Error('Choose a regular VSIX. Run Package Theme again.');
+        const stat = await fs.lstat(receipt.path).catch(error => {
+            if (error.code === 'ENOENT') throw new PackageRequired('The exported VSIX is missing. Run Package Theme again.');
+            throw error;
+        });
+        if (!stat.isFile() || stat.size > 8 * 1024 * 1024) throw new PackageRequired('Choose a regular VSIX. Run Package Theme again.');
         const archive = await fs.readFile(receipt.path);
-        if (digest(archive) !== receipt.digest) throw new Error('Package changed. Run Package Theme again.');
+        if (digest(archive) !== receipt.digest) throw new PackageRequired('Package changed. Run Package Theme again.');
         return archive;
     };
 
