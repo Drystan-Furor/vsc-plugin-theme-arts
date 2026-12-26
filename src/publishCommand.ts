@@ -1,4 +1,5 @@
 import { env, Memento, Uri, window, workspace } from 'vscode';
+import { release } from './marketplace';
 import { rehearse } from './rehearsal';
 import { digest, packageFiles, reviewedPackage, Snapshot } from './reviewedPackage';
 import { packagingTool } from './packageTheme';
@@ -13,21 +14,39 @@ export async function publishTheme(snapshot: Snapshot, state: Memento) {
     await packagingTool();
     const publisher = pkg.id.split('.')[0];
     const enabled = marketplaceEnabled();
+    const publish = 'Publish theme to marketplace';
     const detail = [
         pkg.id + ' v' + pkg.version, pkg.path,
-        'Microsoft identity and tenant have not been verified. The account must have permission to publish under ' + publisher + '.',
+        'Publisher · ' + publisher,
         ...(enabled ? [
-            'Review these files before manually uploading the VSIX at https://marketplace.visualstudio.com/manage.',
+            'Direct publishing checks your access and asks for final confirmation before sending this VSIX to the public Marketplace.',
             ...await packageFiles(await pkg.recheck()), 'SHA-256 · ' + pkg.digest,
-            'Opening the manager sends no package. You choose the file and submit it in your browser.'
+            'Open Marketplace Manager is an alternative for manual uploads in your browser.'
         ] : [
-            'Live publishing is disabled. To enable manual publishing in a trusted window, open User Settings and search for themeArts.enableMarketplacePublishing.'
+            'Live publishing is disabled. To enable publishing in a trusted window, open User Settings and search for themeArts.enableMarketplacePublishing.'
         ])
     ].join('\n');
     const start = 'Review local rehearsal';
     const open = 'Open Marketplace Manager';
-    const title = enabled ? 'Publish Theme · Manual upload' : 'Publish Theme · Offline only';
-    const choice = await window.showInformationMessage(title, { modal: true, detail }, start, ...(enabled ? [open] : []));
+    const title = enabled ? 'Publish theme to marketplace' : 'Publish Theme · Offline only';
+    const choice = await window.showInformationMessage(title, { modal: true, detail }, ...(enabled ? [publish, open] : []), start);
+    if (enabled && choice === publish) {
+        const checkEnabled = () => {
+            if (!marketplaceEnabled()) throw new Error('Marketplace publishing is disabled.');
+        };
+        checkEnabled();
+        const token = await window.showInputBox({
+            password: true, title: 'Marketplace access for ' + publisher,
+            prompt: 'Azure DevOps personal access token · All accessible organizations · Marketplace (Manage). Used only for this release.'
+        });
+        if (!token?.trim()) return;
+        const result = await release(pkg, state, token.trim(), checkEnabled, async detail => {
+            const submit = 'Publish publicly';
+            return await window.showInformationMessage('Publish this theme publicly?', { modal: true, detail }, submit) === submit;
+        });
+        void window.showInformationMessage(result);
+        return;
+    }
     if (enabled && choice === open) {
         await pkg.recheck();
         if (!marketplaceEnabled()) throw new Error('Marketplace publishing is disabled.');

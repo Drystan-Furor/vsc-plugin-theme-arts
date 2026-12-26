@@ -9,15 +9,17 @@ header,.tools,.field { display:flex; align-items:center; gap:12px }
 main * { scroll-margin-top:70px; scroll-margin-bottom:70px }
 footer { position:fixed; bottom:0; right:0; left:0; z-index:6; display:flex; align-items:center;
     justify-content:flex-end; gap:12px; padding:10px 14px; background:inherit; border-top:1px solid var(--line) }
+#publish { margin-right:auto }
 #applyStatus { overflow-wrap:anywhere; max-height:4.5em; overflow:auto }
 #apply { flex:none; background:var(--vscode-button-background,#005a9e); color:var(--vscode-button-foreground,white) }
 #apply:hover { background:var(--vscode-button-hoverBackground,#004578) }
 #restore { flex:none }
-@media (max-width:480px) {
+@media (max-width:680px) {
     footer { flex-wrap:wrap; gap:4px 8px }
+    #publish { width:100% }
     #applyStatus:not(:empty) { width:100%; max-height:3em; text-align:right }
-    body { padding-bottom:124px }
-    main * { scroll-margin-bottom:124px }
+    body { padding-bottom:168px }
+    main * { scroll-margin-bottom:168px }
 }
 #restore:disabled,#apply:disabled { opacity:.6; cursor:default }
 header { position:sticky; top:0; background:inherit; z-index:5; border-bottom:1px solid var(--line); padding:14px 0; flex-wrap:wrap }

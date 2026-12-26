@@ -17,6 +17,7 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
     const summary = document.getElementById('summary')!;
     const undo = document.querySelector<HTMLButtonElement>('#undo')!;
     const redo = document.querySelector<HTMLButtonElement>('#redo')!;
+    const publish = document.querySelector<HTMLButtonElement>('#publish')!;
     const apply = document.querySelector<HTMLButtonElement>('#apply')!;
     const restore = document.querySelector<HTMLButtonElement>('#restore')!;
     const applyStatus = document.getElementById('applyStatus')!;
@@ -86,7 +87,10 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
     function updateApply() {
         restore.disabled = !session || applying;
         apply.disabled = !session || applying || failed || pending || (dirty && !input.validity.valid) || unfinishedRule();
+        publish.disabled = apply.disabled || dirty || saving;
     }
+
+    publish.onclick = () => host.postMessage({ session, kind: 'publish', id: revision });
 
     restore.onclick = () => {
         applying = true;

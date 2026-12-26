@@ -132,16 +132,17 @@ CI runs both checks on Windows, macOS and Linux. The performance scenario measur
 
 ## Marketplace publishing
 
-Press **⌘,** and search User Settings for `@id:themeArts.enableMarketplacePublishing`. The **Theme Arts: Enable Marketplace Publishing** checkbox applies to this machine. A workspace cannot enable it. Changes take effect the next time you run **Theme Arts: Publish Theme**.
+1. Run **Theme Arts: Package Theme** for the saved design. Use your actual publisher ID and a new stable version. Any subsequent change requires a new package.
+2. In a trusted window, enable `themeArts.enableMarketplacePublishing` in User Settings. This machine setting defaults to off. When disabled or in Restricted Mode, only the offline rehearsal is available.
+3. Click **Publish theme to marketplace** in the theme tab or run the same command in the Command Palette. Check the VSIX path and choose **Publish theme to marketplace** in the review dialog. **Open Marketplace Manager** remains available for manual releases.
+4. Enter an Azure DevOps personal access token for **All accessible organizations** with **Marketplace (Manage)** scope in the masked VS Code prompt. Theme Arts uses it for this attempt only. It checks the publisher role and existing versions with Microsoft before asking for final confirmation.
+5. Review the account, public destination, publisher, ID, version, files and SHA-256 digest. **Publish publicly** sends the verified VSIX directly to Microsoft. Cancel before that step to keep the package local.
 
-- **Off** (default) or in Restricted Mode — only **Review local rehearsal** is available. **Simulate Publish** uses a simulated account and stores the result locally.
-- **On** in a trusted window — **Open Marketplace Manager** is also available. Turning on the setting never starts an upload.
+Acceptance can precede public availability. If the result is unknown, check [Marketplace Manager](https://marketplace.visualstudio.com/manage) before attempting another release. Theme Arts never automatically retries an upload. An existing version requires a higher version.
 
-For a real release, package the theme with your actual publisher ID and a new stable version. Open **Theme Arts: Publish Theme** and check the ID, version, path, archive contents and SHA-256 digest. Choose **Open Marketplace Manager** to open Microsoft's publisher portal. Theme Arts checks the file and saved revision again before opening the browser.
+### Offline human review
 
-Sign in to the correct publisher account in the browser. Choose a new Visual Studio Code extension or update the existing listing. Select the reviewed **theme** VSIX, never the local editor installer. Submit only when ready for public release. The extension cannot upload files directly or verify Marketplace acceptance. Uncheck the setting to return to rehearsal only. Turning off the setting does not cancel a submission in the browser.
-
-CI also runs `npm run smoke:marketplace` for the separate offline publishing checks. They build temporary VSIX files and simulate access, review, rejection and timeout recovery. No credentials are required. Live identity verification and a human release trial remain pending.
+Run `npm run smoke:marketplace` with no credentials. Tests block network access and publishing subprocesses, build local VSIX files and simulate the Microsoft client. Review first release and update bytes, cancellation, denied access, changed packages, duplicate versions and uncertain responses. For a manual offline check, leave publishing disabled, use **Review local rehearsal** and choose **Simulate Publish**. No live Marketplace acceptance has been verified by this suite.
 
 ## License
 

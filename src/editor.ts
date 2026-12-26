@@ -195,6 +195,9 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
             if (check && message.nonce === check.nonce) check.resolve(message.clean === true && message.id === revision);
             return;
         }
+        if (message.kind === 'publish' && panel.active && message.id === revision) {
+            return vscode.commands.executeCommand('themeArts.publishTheme');
+        }
         if (message.kind === 'restore') {
             return restore().then(detail => send('restoreResult', revision, detail))
                 .catch(error => send('restoreResult', revision, String(error)));
@@ -418,7 +421,9 @@ ${styles}
 ${workbench(dark)}
 </article>
 </main>
-<footer><span id="applyStatus" role="status"></span>
+<footer>
+<button id="publish" disabled>Publish theme to marketplace</button>
+<span id="applyStatus" role="status"></span>
 <button id="restore" disabled aria-label="Restore Previous Theme" title="Restore Previous Theme">Restore</button>
 <button id="apply" disabled title="Apply for this session only">Apply to VS Code</button></footer>
 <script nonce="${nonce}">${script}</script>

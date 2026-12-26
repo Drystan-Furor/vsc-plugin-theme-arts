@@ -252,3 +252,114 @@ test('Marketplace handoff requires trust, current user opt-in and explicit revie
     await assert.rejects(run(), /changed/);
     assert.equal(opened.length, 1);
 });
+
+test('Direct Marketplace release requires a fresh masked PAT and final review of the exact VSIX', async t => {
+    const { state, snapshot, archive, receipt } = await fixture(t);
+    const { WebApi } = require('azure-devops-node-api');
+    const { GalleryApi } = require('azure-devops-node-api/GalleryApi');
+    const { buffer } = require('node:stream/consumers');
+    let enabled = true, role = 'Owner', existing = false, token, confirm, outcome;
+    const uploads = [], dialogs = [], prompts = [];
+    let lookupFailed = false;
+    const publish = 'Publish theme to marketplace';
+    const submit = 'Publish publicly';
+    const api = {
+        workspace: { isTrusted: true, getConfiguration: () => ({ inspect: () => ({ globalValue: enabled }) }) },
+        window: {
+            showInputBox: options => { prompts.push(options); return token; },
+            showInformationMessage: (title, options, ...actions) => {
+                dialogs.push([title, options, ...actions]);
+                if (actions.includes(publish)) return publish;
+                if (actions.includes(submit)) return confirm?.();
+            }
+        }
+    };
+    const Module = require('node:module');
+    const original = Module._load;
+    delete require.cache[require.resolve('../out/publishCommand')];
+    Module._load = function (id, ...args) {
+        return id === 'vscode' ? api : original.call(this, id, ...args);
+    };
+    let publishTheme;
+    try {
+        ({ publishTheme } = require('../out/publishCommand'));
+    } finally {
+        Module._load = original;
+    }
+    const run = () => publishTheme(snapshot, state);
+    t.mock.method(WebApi.prototype, 'connect', async () => ({ authenticatedUser: { id: 'user' } }));
+    t.mock.method(WebApi.prototype, 'getSecurityRolesApi', async () => ({
+        getRoleAssignments: async () => [{ identity: { id: 'user', displayName: 'Test Author' }, role: { name: role } }]
+    }));
+    t.mock.method(GalleryApi.prototype, 'getExtension', async () => {
+        if (lookupFailed) throw Error(token);
+        if (!existing) return null;
+        return { versions: [{ version: existing }] };
+    });
+    for (const method of ['createExtension', 'updateExtension']) {
+        t.mock.method(GalleryApi.prototype, method, async (_, stream, publisher, name) => {
+            uploads.push([method, await buffer(stream), publisher, name]);
+            if (outcome) throw Object.assign(Error(token), { statusCode: outcome });
+            return { extensionName: listing.name, versions: [{ version: listing.version }] };
+        });
+    }
+    await assert.rejects(publishTheme(snapshot, { get: () => undefined }), /Package Theme/);
+    api.workspace.isTrusted = false;
+    await run();
+    api.workspace.isTrusted = true;
+    enabled = false;
+    await run();
+    assert.equal(prompts.length, 0);
+    enabled = true;
+    await run();
+    assert.equal(prompts.length, 1);
+    token = 'offline-private-marker';
+    role = 'Reader';
+    await assert.rejects(run(), /permission/i);
+    role = 'Owner';
+    await run();
+    assert.equal(uploads.length, 0);
+    const review = dialogs.at(-2)[1];
+    assert(review.modal);
+    for (const text of ['Test Author', receipt.id, receipt.version, receipt.digest, 'extension/readme.md', 'marketplace.visualstudio.com']) {
+        assert(review.detail.includes(text), text);
+    }
+    confirm = () => submit;
+    lookupFailed = true;
+    await assert.rejects(run(), /Could not verify Marketplace versions/);
+    lookupFailed = false;
+    confirm = () => { role = 'Reader'; return submit; };
+    await assert.rejects(run(), /permission/i);
+    role = 'Contributor';
+    confirm = () => { enabled = false; return submit; };
+    await assert.rejects(run(), /disabled/i);
+    enabled = true;
+    confirm = async () => { await fs.appendFile(receipt.path, 'edited'); return submit; };
+    await assert.rejects(run(), /changed/i);
+    await fs.writeFile(receipt.path, archive);
+    assert.equal(uploads.length, 0);
+    confirm = () => submit;
+    outcome = 403;
+    await run();
+    assert.match(dialogs.at(-1)[0], /rejected/i);
+    assert.deepEqual(uploads, [['createExtension', archive, undefined, undefined]]);
+    existing = '0.0.1';
+    outcome = 503;
+    await run();
+    assert.match(dialogs.at(-1)[0], /unknown/i);
+    assert.deepEqual(uploads[1], ['updateExtension', archive, listing.publisher, listing.name]);
+    existing = listing.version;
+    await run();
+    assert.match(dialogs.at(-1)[0], /version/i);
+    assert.equal(uploads.length, 2);
+    existing = '0.0.1';
+    outcome = undefined;
+    await run();
+    assert.match(dialogs.at(-1)[0], /accepted/i);
+    assert.equal(uploads.length, 3);
+    await run();
+    assert.equal(uploads.length, 3);
+    assert(prompts.every(options => options.password && !options.value));
+    assert(!JSON.stringify([dialogs, prompts, state.get('marketplace.' + receipt.id.toLowerCase() + '.' + receipt.version)]).includes(token));
+    assert.deepEqual(await fs.readFile(receipt.path), archive);
+});

@@ -10,10 +10,11 @@ const { Recovery } = require('../out/recovery');
 const { acquire } = require('../out/writer');
 
 // Substitute just the VS Code panel boundary. Run the compiled host, webview and disk writer.
+const published = [];
 const Module = require('node:module');
 const load = Module._load;
 Module._load = function (id, ...args) {
-    return id === 'vscode' ? { window: { showErrorMessage: assert.fail } } : load.call(this, id, ...args);
+    return id === 'vscode' ? { window: { showErrorMessage: assert.fail }, commands: { executeCommand: id => published.push(id) } } : load.call(this, id, ...args);
 };
 const { attach } = require('../out/editor');
 Module._load = load;
@@ -46,6 +47,7 @@ async function library(t, type = 'dark', source) {
         page.on('pageerror', error => errors.push(error.message));
         const disposals = [];
         const panel = {
+            active: true,
             onDidDispose: fn => disposals.push(fn),
             webview: {
                 onDidReceiveMessage(fn) { this.receive = fn; return { dispose() {} }; },
@@ -281,4 +283,16 @@ test('TA-18 Restore works with an unfinished edit and leaves the draft intact', 
     assert.equal(await page.inputValue('#hex'), '#12');
     assert.equal((await disk()).colors['editor.background'], '#123456');
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+});
+
+test('Publish theme to marketplace routes a saved editor to the native command', async t => {
+    const { page } = await (await library(t)).open();
+    const publish = page.getByRole('button', { name: 'Publish theme to marketplace', exact: true });
+    assert.equal(await publish.count(), 1);
+    await page.setViewportSize({ width: 320, height: 450 });
+    await page.fill('#hex', '#12');
+    assert(await publish.isDisabled());
+    await page.press('#hex', 'Escape');
+    await publish.click();
+    assert.deepEqual(published, ['themeArts.publishTheme']);
 });
