@@ -124,6 +124,7 @@ Run `npm run test:container` with Docker. The Linux image uses a restricted buil
 
 For native checks, use Node 24, run `npm ci --ignore-scripts` and install the browser with `npx playwright install --with-deps chromium --only-shell`.
 
+- `npm test` compiles and runs the story regression suite in `integration/regression/`. CI runs it on macOS, Windows and Linux with the locked Playwright Chromium build. Temporary theme libraries are removed after the tests.
 - `npm run test:e2e` exercises the compiled editor and file writer through a browser bridge. It checks keyboard editing, recovery, WCAG A/AA rules with axe, forced colors and narrow layouts. On the code sample, use the left and right arrows to explore tokens and Enter to inspect.
 - `npm run test:vscode` installs Light and Dark packages in an isolated profile, checks rendered backgrounds and restores the previous selection. It downloads VS Code Stable unless `VSCODE_EXECUTABLE_PATH` points to the desktop executable. On headless Linux use `xvfb-run -a npm run test:vscode`.
 
@@ -140,7 +141,7 @@ For a real release, package the theme with your actual publisher ID and a new st
 
 Sign in to the correct publisher account in the browser. Choose a new Visual Studio Code extension or update the existing listing. Select the reviewed **theme** VSIX, never the local editor installer. Submit only when ready for public release. The extension cannot upload files directly or verify Marketplace acceptance. Uncheck the setting to return to rehearsal only. Turning off the setting does not cancel a submission in the browser.
 
-Run `npm run smoke:marketplace` explicitly for the separate integration checks. They build temporary VSIX files and simulate access, review, rejection and timeout recovery. No credentials are required. Live identity verification and a human release trial remain pending.
+CI also runs `npm run smoke:marketplace` for the separate offline publishing checks. They build temporary VSIX files and simulate access, review, rejection and timeout recovery. No credentials are required. Live identity verification and a human release trial remain pending.
 
 ## License
 

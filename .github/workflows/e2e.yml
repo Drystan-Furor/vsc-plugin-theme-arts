@@ -28,6 +28,8 @@ jobs:
       - if: runner.os == 'Linux'
         run: npx playwright install-deps chromium
       - run: npx playwright install chromium --only-shell
+      - run: npm test
+      - run: npm run smoke:marketplace
       - run: npm run test:e2e
       - if: runner.os == 'Linux'
         run: xvfb-run -a npm run test:vscode
