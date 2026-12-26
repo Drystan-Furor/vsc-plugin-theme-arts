@@ -122,7 +122,7 @@ function syntaxInspector(choose: (id: string) => boolean, edit: TokenEdit) {
             const editing = active || semantic.active;
             syntax.setAttribute('aria-pressed', String(active));
             workbench.setAttribute('aria-pressed', String(!editing));
-            for (const name of ['catalog', 'contrast', 'roles']) document.getElementById(name)!.hidden = editing;
+            for (const name of ['catalog', 'contrast', 'roles', 'related']) document.getElementById(name)!.hidden = editing;
             if (semantic.active) return;
             document.getElementById('colorEditor')!.hidden = active && !rules.length;
             if (!active) {

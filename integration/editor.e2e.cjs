@@ -317,3 +317,67 @@ test('Starter palettes render their workbench and syntax colors in the miniature
         }
     }
 });
+
+test('TA-29 Browse every workbench section, including imported keys, with swatches and exact IDs', async t => {
+    const source = { colors: { 'tab.border': '#abcdef80', 'vendor.extra': '#123456' } };
+    const { open, disk, writes } = await library(t, 'dark', source);
+    const { page } = await open();
+    const browser = page.locator('#sections');
+    assert.equal(await browser.count(), 1);
+    if (!await browser.evaluate(el => el.open)) await browser.locator(':scope > summary').click();
+    const groups = page.locator('#sections details');
+    const ids = await groups.evaluateAll(nodes => nodes.flatMap(node => {
+        node.querySelector('summary').click();
+        return Array.from(node.querySelectorAll('button'), item => item.dataset.id);
+    }));
+    assert.deepEqual(ids.sort(), [...require('./regression/ids.json'), 'vendor.extra'].sort());
+    await browser.locator('summary').filter({ hasText: 'Editor Groups & Tabs' }).press('Enter');
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.id), 'editorGroup.border');
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.id), 'editorGroup.dropBackground');
+    const row = browser.locator('[data-id="tab.border"]');
+    assert.match(await row.innerText(), /#abcdef80/);
+    await row.press('Enter');
+    assert.equal(await page.inputValue('#hex'), '#abcdef80');
+    assert.equal(await browser.evaluate(el => el.open), false);
+    assert.equal(writes.length, 0);
+    await page.fill('#hex', '#112233');
+    await page.press('#hex', 'Enter');
+    await page.waitForFunction(() => window.saved === 1);
+    assert.deepEqual((await disk()).colors, { ...source.colors, 'tab.border': '#112233' });
+    await page.click('#undo');
+    await page.waitForFunction(() => window.saved === 2);
+    assert.deepEqual((await disk()).colors, source.colors);
+    await page.selectOption('#related', 'editorGroup.border');
+    assert.equal(await page.getAttribute('#hex', 'aria-label'), 'editorGroup.border HEX');
+    assert(await page.isVisible('#detailSample'));
+    await page.fill('#hex', '#112233');
+    assert.equal(await page.locator('#detailSample span').evaluate(el => getComputedStyle(el).borderColor), 'rgb(17, 34, 51)');
+    await page.press('#hex', 'Escape');
+    assert.equal(writes.length, 2);
+});
+
+test('TA-29 Small preview edges select their exact color and visibly respond before saving', async t => {
+    const { open, writes } = await library(t);
+    const { page } = await open();
+    const tab = await page.locator('[data-bg="tab.activeBackground"]').boundingBox();
+    await page.mouse.click(tab.x + tab.width - 3, tab.y + tab.height / 2);
+    assert.equal(await page.getAttribute('#hex', 'aria-label'), 'tab.border HEX');
+    for (const id of ['tab.border', 'tab.activeBorderTop', 'tab.activeBorder', 'sideBar.border',
+        'panel.border', 'titleBar.border', 'scrollbar.shadow', 'statusBar.border']) {
+        const edge = page.locator('[data-edge="' + id + '"]').first();
+        await edge.click();
+        assert.equal(await page.getAttribute('#hex', 'aria-label'), id + ' HEX');
+        await page.fill('#hex', '#ab12ef');
+        assert.equal(await edge.evaluate(el => getComputedStyle(el, '::before').color), 'rgb(171, 18, 239)');
+        await page.press('#hex', 'Escape');
+    }
+    await page.fill('#search', 'widget.shadow');
+    await page.press('#search', 'Enter');
+    assert(await page.isVisible('#notice'));
+    await page.fill('#hex', '#f13377');
+    assert.match(await page.locator('#notice').evaluate(el => getComputedStyle(el).boxShadow), /241, 51, 119/);
+    await page.press('#hex', 'Escape');
+    assert.equal(writes.length, 0);
+});

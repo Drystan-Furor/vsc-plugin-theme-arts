@@ -28,7 +28,7 @@ For later turns replace TA-01 with the next ID and include the previous progress
 | --- | --- | --- |
 | Local library | 01, 02 | Create Night Shift, commit `#172334`, close immediately after receipt, reopen in a fresh host and compare disk bytes. |
 | Safety | 03, 04, 05 | Interrupt replacement, recover, protect a competing writer and round-trip the [synthetic file](theme-format.md). |
-| Authoring | 06, 07, 08, 09, 10, 11, 12 | Inspect by keyboard, mix alpha, undo a drag, reset a custom key, check contrast and edit two rule families. |
+| Authoring | 06, 07, 08, 29, 09, 10, 11, 12 | Select a tab separator by pointer and keyboard, mix alpha, undo a drag, reset a custom key, check contrast and edit two rule families. |
 | First use | 23, 21, 22 | Try six starters, install the editor VSIX and measure reflow and preview latency. |
 | Session | 17, 18, 28 | Apply twice, restart and restore the initial profile. Repeat with interrupted cleanup. |
 | Distribution | 13, 14, 24, 25, 15, 16, 26 | Install a standalone theme, rehearse and test every release branch offline. |

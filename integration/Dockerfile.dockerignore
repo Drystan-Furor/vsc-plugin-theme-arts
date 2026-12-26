@@ -4,3 +4,4 @@
 !tsconfig.json
 !src/*.ts
 !integration/editor.e2e.cjs
+!integration/regression/ids.json

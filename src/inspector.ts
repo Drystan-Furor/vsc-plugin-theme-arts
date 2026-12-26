@@ -9,7 +9,8 @@ function inspector(select: (id: string) => boolean, edit: Parameters<typeof synt
     const preview = document.getElementById('preview')!;
     const toggle = document.getElementById('toggle')!;
     const caption = document.getElementById('candidate')!;
-    const regions = Array.from(frame.querySelectorAll<HTMLElement>('[data-bg],[data-fg]'));
+    const detail = document.getElementById('detailSample')!;
+    const regions = Array.from(frame.querySelectorAll<HTMLElement>('[data-bg],[data-fg],[data-edge]'));
     const status = frame.querySelector<HTMLElement>('.status')!;
     const dark = frame.dataset.base === 'dark';
     const accents = dark ? ['#67baff','#c99ef4','#62d5c2','#8aa687','#f4dd97','#eda58a']
@@ -17,12 +18,14 @@ function inspector(select: (id: string) => boolean, edit: Parameters<typeof synt
     ['ts','keyword','type','comment','fn','str'].forEach((name, i) => frame.style.setProperty('--' + name, accents[i]));
     const scenes: Record<string, string> = {
         'statusBar.debuggingBackground': 'Debugging', 'statusBar.noFolderBackground': 'Empty window',
-        'statusBar.background': 'Normal', input: 'Search', button: 'Search', notifications: 'Notification', diffEditor: 'Diff'
+        'statusBar.background': 'Normal', input: 'Search', button: 'Search', notifications: 'Notification', diffEditor: 'Diff',
+        widget: 'Notification', notificationToast: 'Notification'
     };
     let current = 'editor.background';
     let selected: HTMLElement | undefined;
-    const ids = (node: HTMLElement) => [node.dataset.bg, node.dataset.fg].filter((id): id is string => !!id);
+    const ids = (node: HTMLElement) => [node.dataset.bg, node.dataset.fg, node.dataset.edge].filter((id): id is string => !!id);
     const label = (id: string) => {
+        if (id === 'tab.border') return 'Tab separator';
         const words = id.replace(/\./g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
         const natural = words.replace(/^tab (active|inactive) /, '$1 tab ');
         return (natural[0].toUpperCase() + natural.slice(1)).replace(/\bansi\b/g, 'ANSI');
@@ -34,7 +37,7 @@ function inspector(select: (id: string) => boolean, edit: Parameters<typeof synt
     const catalog = colorSearch(label, choose, key => {
         frame.querySelector('.candidate')?.classList.remove('candidate');
         regions.find(node => ids(node).includes(key))?.classList.add('candidate');
-    }, key => !!colors[key]);
+    }, key => colors[key], value);
 
     const ruleSample = document.getElementById('ruleSample')!;
     const ratio = document.getElementById('ratio')!;
@@ -91,7 +94,8 @@ function inspector(select: (id: string) => boolean, edit: Parameters<typeof synt
     function paint() {
         if (!syntax.isRule(current)) updateContrast();
         for (const node of regions) {
-            const { bg, fg } = node.dataset;
+            const { bg, fg, edge } = node.dataset;
+            if (edge) node.style.color = value(edge);
             // These buttons select the strip behind them. Paint each translucent layer once.
             if (bg && !stripBackgrounds.has(bg)) node.style.backgroundColor = value(bg);
             if (fg) node.style.color = value(fg);
@@ -103,6 +107,15 @@ function inspector(select: (id: string) => boolean, edit: Parameters<typeof synt
         frame.style.setProperty('--tabs', value('editorGroupHeader.tabsBackground'));
         frame.style.setProperty('--tree', value('sideBar.background'));
         frame.style.setProperty('--terminal', value('terminal.background'));
+        frame.style.setProperty('--shadow', value('widget.shadow'));
+        detail.hidden = syntax.isRule(current) || !/border|separator|shadow/i.test(current);
+        if (!detail.hidden) {
+            detail.dataset.kind = /shadow/i.test(current) ? 'shadow' : current === 'tab.border' || /separator/i.test(current) ? 'separator' : 'border';
+            detail.style.setProperty('--detail', value(current) || 'transparent');
+            detail.style.backgroundColor = value('editor.background');
+            detail.style.color = value('editor.foreground');
+            detail.style.setProperty('--surface', value('sideBar.background'));
+        }
         ruleSample.style.backgroundColor = value('editor.background');
         ruleSample.style.setProperty('--ink', value('editor.foreground'));
         const chip = syntax.isRule(current) ? syntax.get(current) : value(current);
@@ -127,7 +140,10 @@ function inspector(select: (id: string) => boolean, edit: Parameters<typeof synt
     function locate() {
         if (!selected) return;
         collapse(false);
-        selected.focus();
+        if (selected.dataset.edge) {
+            selected.scrollIntoView({ block: 'nearest' });
+            document.querySelector<HTMLSelectElement>('#related')!.focus({ preventScroll: true });
+        } else selected.focus();
         caption.textContent = label(current);
     }
 
@@ -148,7 +164,7 @@ function inspector(select: (id: string) => boolean, edit: Parameters<typeof synt
             document.getElementById('label')!.textContent = syntax.semantic.active ? 'Semantic foreground' : 'Syntax foreground';
             return true;
         }
-        noSample.hidden = !!selected;
+        noSample.hidden = !!selected || !detail.hidden;
         locateButton.hidden = !selected;
         caption.textContent = label(id);
         document.getElementById('label')!.textContent = label(id);
@@ -160,12 +176,13 @@ function inspector(select: (id: string) => boolean, edit: Parameters<typeof synt
             button.onclick = () => choose(key, selected);
             roles.append(button);
         }
-        catalog.selected(id);
+        catalog.selected(id, focus);
         if (focus) roles.querySelector<HTMLButtonElement>('[aria-pressed=true]')!.focus();
         return true;
     }
 
     for (const node of regions) {
+        if (node.dataset.cell) node.style.gridArea = node.dataset.cell;
         const describe = () => caption.textContent = ids(node).map(label).join(' / ');
         node.onfocus = describe;
         node.onpointermove = event => {
@@ -177,7 +194,7 @@ function inspector(select: (id: string) => boolean, edit: Parameters<typeof synt
             event.stopPropagation();
             choose(ids(node)[0], node);
         };
-        if (node.tagName !== 'BUTTON') {
+        if (!node.dataset.edge && node.tagName !== 'BUTTON') {
             if (node.tagName === 'SPAN') {
                 node.tabIndex = -1;
                 node.setAttribute('role', 'button');

@@ -22,7 +22,7 @@ On headless Linux prefix the native VS Code command with `xvfb-run -a`. Set `VSC
 | --- | --- |
 | `npm test` | 131 Node regression cases in `integration/regression/`, including Chromium, synthetic fixtures and child hosts |
 | `npm run smoke:marketplace` | 12 offline checks in `integration/marketplace.it.cjs` covering packaging, credentials, simulated outcomes and direct client calls with fakes |
-| `npm run test:e2e` | 11 browser cases in `integration/editor.e2e.cjs` using compiled host logic, real files and a substituted VS Code panel |
+| `npm run test:e2e` | 13 browser cases in `integration/editor.e2e.cjs` using compiled host logic, real files and a substituted VS Code panel |
 | `npm run test:vscode` | Electron extension host running the editor from source, generated Light and Dark VSIX installation, rendered backgrounds and profile restoration |
 | `npm run test:container` | Docker build and network-isolated Linux repeat of the browser suite. No Testcontainers library or native VS Code inside this job |
 

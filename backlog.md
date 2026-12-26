@@ -1,6 +1,6 @@
 # Theme Arts backlog
 
-Use this as the product specification for a [practice rebuild with Codex](docs/rebuild.md). The reference is Theme Arts 0.0.2 with TA-28. Start your own progress log at zero. Each story describes behavior to reproduce and the first test to write.
+Use this as the product specification for a [practice rebuild with Codex](docs/rebuild.md). The reference is Theme Arts 0.0.2 with TA-29. Start your own progress log at zero. Each story describes behavior to reproduce and the first test to write.
 
 ## Reference status and dependencies
 
@@ -20,6 +20,7 @@ TA-01–14 are implemented. TA-15–16 have offline coverage for access and subm
 | [TA-26 Submit directly or open the manager](#ta-26-submit-directly-or-open-the-manager) | 15, 16, 25 | Implemented with offline evidence only |
 | [TA-27 Rebuild from the specification](#ta-27-rebuild-from-the-specification) | Documentation only | Rebuild kit provided. Independent rebuild unverified |
 | [TA-28 Apply to Settings](#ta-28-apply-to-settings) | 17, 18 | Implemented |
+| [TA-29 Browse workbench details](#ta-29-browse-workbench-details) | 06, 08 | Implemented |
 
 ## Original priority estimates
 
@@ -320,3 +321,14 @@ As a designer I want to make my verified theme the default in my VS Code profile
 - Show **Apply to Settings** as the primary action beside **Apply to Session**. Both require the same verified snapshot. Keep later edits private until explicitly applied.
 - Saving during a trial replaces the trial and uses the pre-trial settings for undo. Reapplying identical settings preserves the undo point.
 - Trying a session over a saved choice restores the saved choice first. A second Restore undoes the last distinct settings application. Preserve unrelated overrides and later manual theme switches.
+
+### TA-29 Browse workbench details
+
+As a theme designer I want to select tiny borders, separators and shadows and edit any workbench color without precision clicking.
+
+**First failing test** — Import a theme with a translucent `tab.border` and a custom ID. Click just inside the right edge of the active tab. Verify the selected key and alpha, then reach the same property by keyboard under **Editor Groups & Tabs**.
+
+- Provide expandable sections with counts, labels, swatches, exact IDs and override or inherited status. Include all 971 catalog colors and imported custom keys once each.
+- Offer a dropdown for related properties and retain search, area and changed-only filtering. Browsing alone makes no writes.
+- Give miniature edges wider pointer targets. Show live detail samples for borders, separators and shadows even when the miniature lacks the surface.
+- Verify Escape cancels a preview, a committed edit changes only the chosen property, and undo restores its exact value. Keep the picker reachable and run accessibility checks in both modes.

@@ -49,11 +49,17 @@ Above 880 CSS pixels, start with a 300-pixel inspector on the left and a flexibl
 
 The inspector has Workbench, Syntax and Semantic modes. Workbench search accepts color IDs and names. Filter by area or **Changed only**. Use **Add custom ID** for valid extension colors. **Reset** removes an override. The preview has Normal, Debugging, Empty window, Search, Diff and Notification scenes.
 
+Open **Browse by section** to see counts and expand a section. Tab to a property, then use Up, Down, Home or End and press Enter. Rows show a swatch, name, exact ID and saved value or **Inherited**. A checkerboard shows transparency or an unavailable inherited sample. Imported extension IDs appear under **Custom colors**. Clear filters with Escape to return to browsing.
+
+Use the dropdown below the selected color roles to switch properties in the same section. For example, click the active tab and select `tab.activeBorderTop`. Borders, separators and shadows have a larger detail preview, including properties without a corresponding miniature region.
+
 | Preview action | Target examples | Disambiguation |
 | --- | --- | --- |
 | Choose an inactive activity icon | `activityBar.inactiveForeground` | Select the surrounding strip for its background |
 | Choose an Explorer row | `list.activeSelectionBackground`, `list.activeSelectionForeground` | Offer row and label roles |
 | Choose a tab | `tab.activeBackground`, `tab.inactiveForeground` | Switch active or inactive state without editing |
+| Click between tabs | `tab.border` | Select **Tab separator** under **Editor Groups & Tabs** for the same result |
+| Click below a notification | `widget.shadow` | Choose the Notification scene or search for the ID |
 | Choose a gutter or selection | `editorLineNumber.foreground`, `editor.selectionBackground` | Toggle normal, selected and diagnostic samples |
 | Choose a code symbol | Scoped TextMate rule or semantic selector | Identify the sample match, allow inspecting the underlying syntax |
 | Choose a terminal swatch | `terminal.ansiBrightCyan` | Offer normal and bright ANSI samples |

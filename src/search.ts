@@ -1,5 +1,5 @@
 function colorSearch(label: (id: string) => string, select: (id: string) => void,
-    highlight: (id: string) => void, overridden: (id: string) => boolean) {
+    highlight: (id: string) => void, override: (id: string) => string | undefined, value: (id: string) => string | undefined) {
     const catalog = document.getElementById('catalog')!;
     const areas: Record<string, string[]> = JSON.parse(catalog.dataset.areas!);
     const customId = new RegExp(catalog.dataset.custom!);
@@ -7,6 +7,9 @@ function colorSearch(label: (id: string) => string, select: (id: string) => void
     const area = document.querySelector<HTMLSelectElement>('#area')!;
     const changed = document.querySelector<HTMLInputElement>('#changed')!;
     const matches = document.getElementById('matches')!;
+    const sections = document.querySelector<HTMLDetailsElement>('#sections')!;
+    const groups = document.getElementById('groups')!;
+    const related = document.querySelector<HTMLSelectElement>('#related')!;
     const entries = new Map<string, { area: string; words: string }>();
     const extra = 'Custom colors';
     const overlays = new Set(catalog.dataset.overlays!.split(' '));
@@ -22,24 +25,68 @@ function colorSearch(label: (id: string) => string, select: (id: string) => void
         for (const id of ids) index(id, group);
     }
 
+    function rowFor(id: string) {
+        const row = document.createElement('button');
+        row.dataset.id = id;
+        const swatch = document.createElement('span');
+        swatch.className = 'swatch';
+        const color = value(id);
+        if (color) swatch.style.setProperty('--color', color);
+        const title = document.createElement('span');
+        title.textContent = label(id);
+        const origin = document.createElement('span');
+        origin.textContent = override(id) || 'Inherited';
+        const key = document.createElement('small');
+        key.textContent = id;
+        row.append(swatch, title, origin, key);
+        row.onfocus = () => highlight(id);
+        row.onblur = () => highlight('');
+        row.onclick = () => select(id);
+        return row;
+    }
+
     function options() {
         const prior = area.value;
-        const counts = new Map<string, number>();
-        for (const entry of entries.values()) counts.set(entry.area, (counts.get(entry.area) ?? 0) + 1);
+        const byArea = new Map<string, string[]>();
+        for (const [id, entry] of entries) {
+            if (!byArea.has(entry.area)) byArea.set(entry.area, []);
+            byArea.get(entry.area)!.push(id);
+        }
         area.replaceChildren(new Option('All areas (' + entries.size + ')', ''));
-        for (const [name, count] of counts) area.add(new Option(name + ' (' + count + ')', name));
-        area.value = counts.has(prior) ? prior : '';
+        groups.replaceChildren();
+        for (const [name, ids] of byArea) {
+            area.add(new Option(name + ' (' + ids.length + ')', name));
+            const section = document.createElement('details');
+            section.setAttribute('name', 'workbench-area');
+            const summary = document.createElement('summary');
+            const count = document.createElement('span');
+            count.textContent = String(ids.length);
+            summary.append(name, count);
+            summary.onclick = () => {
+                if (section.open) return;
+                const rows = ids.map(rowFor);
+                rows.forEach((row, i) => row.tabIndex = i ? -1 : 0);
+                section.querySelectorAll('button').forEach(row => row.remove());
+                section.append(...rows);
+                requestAnimationFrame(() => groups.scrollTop += summary.getBoundingClientRect().top - groups.getBoundingClientRect().top);
+            };
+            section.append(summary);
+            groups.append(section);
+        }
+        area.value = byArea.has(prior) ? prior : '';
     }
 
     function clear() {
         search.value = '';
         changed.checked = false;
         area.value = '';
+        sections.hidden = false;
         matches.replaceChildren();
         highlight('');
     }
 
     function results() {
+        sections.hidden = true;
         matches.replaceChildren();
         highlight('');
         const query = search.value.trim();
@@ -49,7 +96,7 @@ function colorSearch(label: (id: string) => string, select: (id: string) => void
         let exact = false;
         for (const [id, entry] of entries) {
             if (area.value && area.value !== entry.area) continue;
-            if (changed.checked && !overridden(id)) continue;
+            if (changed.checked && !override(id)) continue;
             if (id === query || (!entries.has(query) && id.toLowerCase() === lower)) {
                 groups.clear();
                 groups.set(entry.area, [id]);
@@ -75,20 +122,9 @@ function colorSearch(label: (id: string) => string, select: (id: string) => void
             heading.textContent = name + ' · ' + ids.length;
             group.append(heading);
             for (const id of ids) {
-                const row = document.createElement('button');
-                row.dataset.id = id;
+                const row = rowFor(id);
                 row.tabIndex = first ? 0 : -1;
                 first = false;
-                const origin = document.createElement('span');
-                origin.textContent = overridden(id) ? 'Overridden' : 'Inherited';
-                const key = document.createElement('small');
-                key.textContent = id;
-                const title = document.createElement('span');
-                title.textContent = label(id);
-                row.append(title, origin, key);
-                row.onfocus = () => highlight(id);
-                row.onblur = () => highlight('');
-                row.onclick = () => select(id);
                 group.append(row);
             }
             matches.append(group);
@@ -116,9 +152,10 @@ function colorSearch(label: (id: string) => string, select: (id: string) => void
             matches.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
         }
     };
-    matches.onkeydown = event => {
+    matches.onkeydown = groups.onkeydown = event => {
         if (!(event.target instanceof HTMLButtonElement)) return;
-        const buttons = Array.from(matches.querySelectorAll('button'));
+        const section = event.target.closest('#groups details');
+        const buttons = Array.from((section ?? matches).querySelectorAll('button'));
         const pos = buttons.indexOf(event.target);
         let next: number;
         switch (event.key) {
@@ -129,7 +166,7 @@ function colorSearch(label: (id: string) => string, select: (id: string) => void
             default: return;
         }
         event.preventDefault();
-        if (next < 0) return search.focus();
+        if (next < 0) return (section?.querySelector('summary') ?? search).focus();
         event.target.tabIndex = -1;
         buttons[next].tabIndex = 0;
         buttons[next].focus();
@@ -146,12 +183,26 @@ function colorSearch(label: (id: string) => string, select: (id: string) => void
             for (const key of keys) if (!entries.has(key)) index(key, extra);
             options();
         },
-        selected(id: string) {
+        selected(id: string, collapse: boolean) {
             if (!entries.has(id)) {
                 index(id, extra);
                 options();
             }
             clear();
+            if (collapse) {
+                sections.open = false;
+                groups.querySelector('details[open]')?.removeAttribute('open');
+            }
+            const name = entries.get(id)!.area;
+            related.replaceChildren(new Option(name + ' · Choose property', ''));
+            for (const [key, entry] of entries) {
+                if (entry.area === name) related.add(new Option(key, key));
+            }
+            related.onchange = () => {
+                const key = related.value;
+                related.value = '';
+                if (key) select(key);
+            };
         },
         overlay(id: string) { return overlays.has(id); }
     };

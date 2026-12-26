@@ -1,5 +1,22 @@
 // Sample defaults are approximations, scoped to the preview.
 const palette = {
+    'tab.border': ['#454545', '#d4d4d4'],
+    'tab.activeBorderTop': ['#67baff', '#1265a1'],
+    'tab.activeBorder': ['#00000000', '#00000000'],
+    'editorGroupHeader.tabsBorder': ['#454545', '#d4d4d4'],
+    'activityBar.border': ['#373737', '#dddddd'],
+    'activityBar.activeBorder': ['#ffffff', '#20242a'],
+    'sideBar.border': ['#373737', '#dddddd'],
+    'titleBar.border': ['#454545', '#d4d4d4'],
+    'panel.border': ['#454545', '#d4d4d4'],
+    'panelTitle.activeBorder': ['#d8dce2', '#333333'],
+    'statusBar.border': ['#00000000', '#00000000'],
+    'scrollbar.shadow': ['#00000077', '#00000022'],
+    'widget.shadow': ['#00000055', '#00000033'],
+    'notificationToast.border': ['#505050', '#bbbbbb'],
+    'input.border': ['#555555', '#cccccc'],
+    'button.border': ['#00000000', '#00000000'],
+    'diffEditor.border': ['#555555', '#cccccc'],
     'titleBar.activeBackground': ['#323439', '#e7e9ed'],
     'titleBar.activeForeground': ['#d8dce2', '#31333a'],
     'activityBar.background': ['#27292e', '#e6e8ed'],
@@ -46,6 +63,8 @@ export const targets = [...Object.keys(palette), 'editor.selectionForeground'];
 
 export function workbench(dark: boolean) {
     const defaults = Object.fromEntries(Object.entries(palette).map(([id, pair]) => [id, pair[dark ? 0 : 1]]));
+    const edge = (id: string, side: string, cell = '') =>
+        `<span class="edge ${side}" data-edge="${id}" data-cell="${cell}" aria-hidden="true"></span>`;
     const icon = (path: string) => `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
         stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
     return `
@@ -70,7 +89,10 @@ export function workbench(dark: boolean) {
             <button data-bg="sideBar.background" data-fg="sideBar.foreground">　　 <b>TS</b> index.ts<br>▸ test<br>◇ README.md</button>
         </div>
         <div class="tabs">
-            <button data-bg="tab.activeBackground" data-fg="tab.activeForeground"><b>TS</b> palette.ts　×</button>
+            <div class="activeTab">
+                <button data-bg="tab.activeBackground" data-fg="tab.activeForeground"><b>TS</b> palette.ts　×</button>
+                ${edge('tab.activeBorderTop', 'top')}${edge('tab.activeBorder', 'bottom')}${edge('tab.border', 'right')}
+            </div>
             <button data-bg="tab.inactiveBackground" data-fg="tab.inactiveForeground"><b>TS</b> index.ts</button>
             <button data-bg="editorGroupHeader.tabsBackground" aria-label="Tab strip"></button>
         </div>
@@ -87,9 +109,15 @@ export function workbench(dark: boolean) {
 <em>const</em> <var>blue</var> = <q>'#7289da'</q>
 <u>paint</u>({ hex: <span class="diagnostic" data-fg="editorError.foreground">42</span> })</pre>
             <button class="scroll" data-bg="scrollbarSlider.background" aria-label="Scrollbar"></button>
-            <div class="overlay" id="searchBox" hidden><button data-bg="input.background" data-fg="input.foreground">tone　　 1 of 2</button><button data-bg="button.background" data-fg="button.foreground">Find</button></div>
-            <div class="overlay" id="diff" hidden><button data-bg="diffEditor.removedTextBackground">− hex: 'red'</button><button data-bg="diffEditor.insertedTextBackground">+ hex: 'blue'</button></div>
-            <button class="overlay" id="notice" data-bg="notifications.background" data-fg="notifications.foreground" hidden>✓　Build complete</button>
+            <div class="overlay" id="searchBox" hidden>
+                <div class="fieldSample"><button data-bg="input.background" data-fg="input.foreground">tone　　 1 of 2</button>${edge('input.border', 'bottom')}</div>
+                <div class="fieldSample"><button data-bg="button.background" data-fg="button.foreground">Find</button>${edge('button.border', 'bottom')}</div>
+            </div>
+            <div class="overlay" id="diff" hidden><button data-bg="diffEditor.removedTextBackground">− hex: 'red'</button><button data-bg="diffEditor.insertedTextBackground">+ hex: 'blue'</button>${edge('diffEditor.border', 'bottom')}</div>
+            <div class="overlay" id="notice" hidden>
+                <button data-bg="notifications.background" data-fg="notifications.foreground">✓　Build complete</button>
+                ${edge('notificationToast.border', 'top')}${edge('widget.shadow', 'bottom shadow')}
+            </div>
         </div>
         <button class="panel" data-bg="panel.background" data-fg="panelTitle.activeForeground">TERMINAL　　　OUTPUT　　　PROBLEMS</button>
         <div class="terminal">
@@ -98,6 +126,15 @@ export function workbench(dark: boolean) {
             <button data-fg="terminal.ansiBrightCyan">✓ Ready in 82 ms</button>
         </div>
         <button class="status" data-bg="statusBar.background" data-fg="statusBar.foreground">⑂ main　 ⊗ 1　<span>Ln 5, Col 9　 UTF-8　 TypeScript</span></button>
+        ${edge('titleBar.border', 'bottom', 'title')}
+        ${edge('activityBar.activeBorder', 'left', 'rail')}
+        ${edge('activityBar.border', 'right', 'rail')}
+        ${edge('sideBar.border', 'right', 'tree')}
+        ${edge('editorGroupHeader.tabsBorder', 'top', 'crumb')}
+        ${edge('scrollbar.shadow', 'top shadow', 'code')}
+        ${edge('panel.border', 'top', 'panel')}
+        ${edge('panelTitle.activeBorder', 'bottom', 'panel')}
+        ${edge('statusBar.border', 'top', 'status')}
     </div>
 </div>`;
 }
