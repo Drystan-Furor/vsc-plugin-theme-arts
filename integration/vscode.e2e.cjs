@@ -11,6 +11,8 @@ exports.run = async () => {
     await editor.activate();
     const available = await commands.getCommands();
     for (const { command } of editor.packageJSON.contributes.commands) assert(available.includes(command), command);
+    assert(available.includes('themeArts.restoreTheme'), 'TA-18 Restore command missing');
+    await commands.executeCommand('themeArts.restoreTheme');
     const config = workspace.getConfiguration('workbench');
     const prior = config.inspect('colorTheme').globalValue;
     const settings = path.join(dir, 'profile', 'User', 'settings.json');
@@ -55,7 +57,7 @@ exports.run = async () => {
     const colors = { 'statusBar.background': '#123abc' };
     await config.update('colorCustomizations', colors, true);
     const read = key => workspace.getConfiguration().inspect(key).globalValue;
-    const apply = (type, color) => session.apply(Buffer.from(JSON.stringify({
+    const apply = (type, color, target = session) => target.apply(Buffer.from(JSON.stringify({
         type, name: 'Session', colors: { 'editor.background': color },
         tokenColors: [{ scope: 'comment', settings: { foreground: '#112233' } }],
         semanticHighlighting: true, semanticTokenColors: { variable: '#abcdef' }
@@ -83,7 +85,18 @@ exports.run = async () => {
     const fresh = new ThemeSession(storage);
     await fresh.apply(Buffer.from(JSON.stringify({ type: 'dark', name: 'New' })));
     await config.update('colorTheme', 'Arts light', true);
-    await fresh.restore();
+    await fresh.restorePrevious();
+    assert.equal(read('workbench.colorTheme'), 'Arts light');
+
+    // TA-18 Restore returns to the first baseline, even when queued behind another Apply.
+    await apply('dark', '#123456', fresh);
+    await Promise.all([apply('light', '#654321', fresh), fresh.restorePrevious()]);
+    assert.equal(read('workbench.colorTheme'), 'Arts light');
+    await checkBackground('rgb(255, 238, 221)');
+    assert.deepEqual(read('workbench.colorCustomizations'), colors);
+    assert.equal(read('editor.tokenColorCustomizations'), undefined);
+    assert.equal(read('editor.semanticTokenColorCustomizations'), undefined);
+    assert.match(await fresh.restorePrevious(), /No .*theme/i);
     assert.equal(read('workbench.colorTheme'), 'Arts light');
     await fs.writeFile(path.join(dir, 'verified.txt'), 'Light and dark applied and restored on VS Code ' + vscode.version);
 };

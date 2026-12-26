@@ -110,6 +110,23 @@ export function activate(context: vscode.ExtensionContext) {
         await session.apply(bytes);
     }
 
+    async function restoreTheme(source?: vscode.WebviewPanel) {
+        await recovered;
+        const detail = await session.restorePrevious();
+        for (const panel of panels.values()) {
+            if (panel !== source) void panel.webview.postMessage({ kind: 'restored', detail });
+        }
+        return detail;
+    }
+
+    context.subscriptions.push(vscode.commands.registerCommand('themeArts.restoreTheme', async () => {
+        try {
+            void window.showInformationMessage(await restoreTheme());
+        } catch (error) {
+            void window.showErrorMessage('Theme Arts: ' + String(error));
+        }
+    }));
+
     async function show(file: string) {
         const existing = panels.get(file);
         if (existing) return existing.reveal();
@@ -125,7 +142,7 @@ export function activate(context: vscode.ExtensionContext) {
             const panel = window.createWebviewPanel('themeArts.editor', initial.theme.name, vscode.ViewColumn.Active,
                 { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [] });
             const drain = attach(panel, recovery, initial, writer, async () => writer ??= await claim(),
-                context.globalState, histories, applyTheme);
+                context.globalState, histories, applyTheme, () => restoreTheme(panel));
             panels.set(file, panel);
             snapshots.set(panel, drain.snapshot);
             panel.onDidDispose(() => {

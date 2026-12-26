@@ -39,7 +39,7 @@ export class ThemeSession {
     private lock?: Awaited<ReturnType<typeof acquire>>;
     private changes: Change[] = [];
     private readonly file: string;
-    private pending = Promise.resolve();
+    private pending: Promise<unknown> = Promise.resolve();
 
     constructor(private dir: string) {
         this.file = join(dir, 'session.json');
@@ -88,6 +88,17 @@ export class ThemeSession {
                 await this.reset();
                 throw error;
             }
+        });
+    }
+
+    restorePrevious() {
+        return this.pending = this.pending.catch(() => {}).then<string>(async () => {
+            if (!this.lock) return 'No Theme Arts theme to restore in this window.';
+            const original = this.changes.find(change => change.key === selection);
+            const selected = read(selection) === original?.applied;
+            await this.reset(false);
+            await this.release();
+            return selected ? 'Previous theme restored.' : 'Kept your manually selected theme.';
         });
     }
 

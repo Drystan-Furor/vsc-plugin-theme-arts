@@ -38,7 +38,7 @@ async function library(t, type = 'dark', source) {
         writes.push(performance.now() - start);
         return result;
     };
-    async function open(apply) {
+    async function open(apply, restore) {
         const writer = await acquire(dir, file, async () => false);
         const page = await browser.newPage({ offline: true });
         page.setDefaultTimeout(5000);
@@ -56,7 +56,7 @@ async function library(t, type = 'dark', source) {
                 }, data)
             }
         };
-        const drain = attach(panel, recovery, await recovery.open(file), writer, async () => writer, undefined, new Map(), apply);
+        const drain = attach(panel, recovery, await recovery.open(file), writer, async () => writer, undefined, new Map(), apply, restore);
         async function close() {
             if (page.isClosed()) return;
             await drain();
@@ -258,4 +258,27 @@ test('TA-17 Apply uses only the saved revision and keeps later edits local', asy
     await button.click();
     await page.waitForFunction(() => document.querySelector('#applyStatus').textContent.includes('changed'));
     assert.equal(applied.length, 2);
+});
+
+test('TA-18 Restore works with an unfinished edit and leaves the draft intact', async t => {
+    const { open, disk } = await library(t);
+    let restores = 0;
+    const { page } = await open(async () => {}, async () => {
+        restores++;
+        return 'Previous theme restored';
+    });
+    const restore = page.getByRole('button', { name: 'Restore Previous Theme' });
+    assert.equal(await restore.count(), 1);
+    await page.setViewportSize({ width: 320, height: 450 });
+    await page.fill('#hex', '#123456');
+    await page.click('#apply');
+    await page.waitForFunction(() => document.querySelector('#applyStatus').textContent.includes('Applied'));
+    await page.fill('#hex', '#12');
+    assert(await page.isDisabled('#apply'));
+    await restore.press('Enter');
+    await page.waitForFunction(() => document.querySelector('#applyStatus').textContent.includes('restored'));
+    assert.equal(restores, 1);
+    assert.equal(await page.inputValue('#hex'), '#12');
+    assert.equal((await disk()).colors['editor.background'], '#123456');
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 });

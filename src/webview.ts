@@ -18,6 +18,7 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
     const undo = document.querySelector<HTMLButtonElement>('#undo')!;
     const redo = document.querySelector<HTMLButtonElement>('#redo')!;
     const apply = document.querySelector<HTMLButtonElement>('#apply')!;
+    const restore = document.querySelector<HTMLButtonElement>('#restore')!;
     const applyStatus = document.getElementById('applyStatus')!;
     let applying = false;
     let pending = false;
@@ -83,8 +84,16 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
     }
 
     function updateApply() {
+        restore.disabled = !session || applying;
         apply.disabled = !session || applying || failed || pending || (dirty && !input.validity.valid) || unfinishedRule();
     }
+
+    restore.onclick = () => {
+        applying = true;
+        updateApply();
+        applyStatus.textContent = 'Restoring…';
+        host.postMessage({ session, kind: 'restore' });
+    };
 
     apply.onclick = () => {
         complete();
@@ -195,6 +204,10 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
     }
 
     window.addEventListener('message', ({ data }) => {
+        if (data.kind === 'restored') {
+            applyStatus.textContent = data.detail;
+            return;
+        }
         if (data.kind === 'packageCheck') {
             const clean = !!session && !dirty && !saving && !failed && !pending && !unfinishedRule();
             host.postMessage({ kind: 'packageCheck', session, nonce: data.nonce, id: revision, clean });
@@ -214,9 +227,9 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
             const focus = semantic.isSemantic(target) ? 'semanticMode' : sample.syntax.isRule(target) ? 'syntaxMode' : 'search';
             document.getElementById(focus)!.focus();
         }
-        if (data.kind === 'applyResult') {
+        if (data.kind === 'applyResult' || data.kind === 'restoreResult') {
             applying = false;
-            applyStatus.textContent = data.id === revision && !dirty ? data.detail : '';
+            applyStatus.textContent = data.kind === 'restoreResult' || (data.id === revision && !dirty) ? data.detail : '';
             updateApply();
             return;
         }

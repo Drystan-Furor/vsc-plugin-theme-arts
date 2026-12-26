@@ -50,6 +50,11 @@
         "title": "Use Theme in VS Code"
       },
       {
+        "command": "themeArts.restoreTheme",
+        "category": "Theme Arts",
+        "title": "Restore Previous Theme"
+      },
+      {
         "command": "themeArts.publishTheme",
         "category": "Theme Arts",
         "title": "Publish Theme"

@@ -66,6 +66,8 @@ cat "$HOME/theme-arts/night-shift.json"
 
 Click **Apply to VS Code** at the bottom right of the theme tab. Theme Arts checks the saved revision and applies its workbench colors, syntax rules and semantic styles. Further edits stay in the miniature preview until you click again.
 
+Click **Restore** beside Apply to return to the appearance from before your first Apply. After closing the tab, run **Theme Arts: Restore Previous Theme** in the Command Palette in the same window. Restore keeps your draft and any theme you selected manually.
+
 VS Code stores the temporary selection and overrides in your profile under **Theme Arts Dark** or **Theme Arts Light**. Windows sharing that profile can see the change and Settings Sync may copy it. Closing the tab keeps the design active. Closing or reloading the window restores your previous settings, preserving a different theme you selected manually. If shutdown interrupts cleanup, Theme Arts retries on startup. Keep the extension enabled until cleanup finishes.
 
 ## Install your design as a standalone VS Code theme

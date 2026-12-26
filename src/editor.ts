@@ -24,7 +24,8 @@ type Writer = Awaited<ReturnType<typeof acquire>>;
 
 export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: Awaited<ReturnType<Recovery['open']>>,
     writer: Writer, claim: () => Promise<Writer>, state: vscode.Memento,
-    histories: Map<string, { base: string; history: ColorHistory }>, apply: (bytes: Buffer) => Promise<void>) {
+    histories: Map<string, { base: string; history: ColorHistory }>, apply: (bytes: Buffer) => Promise<void>,
+    restore: () => Promise<string>) {
     let session = randomUUID();
     let closed = false;
     let { theme, base, revision } = initial;
@@ -193,6 +194,10 @@ export function attach(panel: vscode.WebviewPanel, recovery: Recovery, initial: 
         if (message.kind === 'packageCheck') {
             if (check && message.nonce === check.nonce) check.resolve(message.clean === true && message.id === revision);
             return;
+        }
+        if (message.kind === 'restore') {
+            return restore().then(detail => send('restoreResult', revision, detail))
+                .catch(error => send('restoreResult', revision, String(error)));
         }
         if (message.kind === 'apply' && message.id === revision) {
             const requested = revision;
@@ -414,6 +419,7 @@ ${workbench(dark)}
 </article>
 </main>
 <footer><span id="applyStatus" role="status"></span>
+<button id="restore" disabled aria-label="Restore Previous Theme" title="Restore Previous Theme">Restore</button>
 <button id="apply" disabled title="Apply for this session only">Apply to VS Code</button></footer>
 <script nonce="${nonce}">${script}</script>
 </body></html>`;
