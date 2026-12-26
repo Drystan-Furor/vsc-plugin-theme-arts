@@ -2,9 +2,20 @@
 
 Design a color theme inside VS Code, save it locally and try it in a real editor window. **Marketplace publishing is off by default.** Editing, packaging and local testing require no publisher account.
 
-## Install on a Mac
+## Choose a workflow
 
-Use desktop Visual Studio Code. This build was tested on VS Code 1.151.1 for Apple silicon. The editor extension is **Theme Arts** (`theme-arts-local.theme-arts`). Installing it adds commands and leaves your current color theme alone.
+| Goal | Start here |
+| --- | --- |
+| Design locally | Run **Theme Arts: New Theme** and follow the [first example](#first-test-in-two-minutes). |
+| Try a design temporarily | [Apply and Restore](#apply-for-this-session) use your current profile. |
+| Install a lasting theme | [Package a standalone theme](#install-your-design-as-a-standalone-vs-code-theme). |
+| Share a release | [Review the publishing steps](#marketplace-publishing). |
+
+**Practice project** — In the source repository, start with the [rebuild guide](docs/rebuild.md), [story backlog](backlog.md) and [test guide](docs/testing.md). These local guide links work in the repository and practice ZIP. In the installed extension, visit the [source repository](https://github.com/Drystan-Furor/vsc-plugin-theme-arts) for the guides.
+
+## Install on desktop VS Code
+
+Use **F1** to open the Command Palette on any desktop platform. The shortcut examples below use macOS. This build was tested on VS Code 1.151.1 for Apple silicon. The editor extension is **Theme Arts** (`theme-arts-local.theme-arts`). Installing it adds commands and leaves your current color theme alone.
 
 ### Already installed?
 
@@ -12,7 +23,7 @@ Press **⇧⌘P** (Shift–Command–P), type **Theme Arts** and choose **Theme 
 
 ### Install the ready-made VSIX
 
-In VS Code, press **⇧⌘P**, choose **Extensions: Install from VSIX…** and select **theme-arts-local.vsix**. Review any trust prompt. Only install a build you trust. No Node installation is needed for this route.
+If you have the editor installer, press **F1** in VS Code, choose **Extensions: Install from VSIX…** and select **theme-arts-local.vsix**. Review any trust prompt. Only install a build you trust. No Node installation is needed for this route.
 
 Or open Terminal in the folder containing the VSIX and run the following commands.
 
@@ -31,7 +42,7 @@ If Terminal says **command not found: code**, run **Shell Command: Install 'code
 
 ### Build or update from the repository
 
-Use Node.js 24 or newer with npm. From the repository root, run the following commands.
+A fresh clone excludes generated VSIX files. Use Node.js 24 with npm. From the repository root, run the following commands.
 
 ```sh
 npm ci --ignore-scripts
@@ -111,7 +122,7 @@ code --install-extension "$HOME/local-preview.night-shift-0.1.0.vsix"
 
 ## Uninstall
 
-Switch back to another color theme before removing the example theme. The first command removes the sample theme only if you installed it using the example IDs. The second removes the design tool.
+Run **Theme Arts: Restore Previous Theme** before uninstalling the design tool if you used Apply. Switch back to another color theme before removing the example theme. The first command removes the sample theme only if you installed it using the example IDs. The second removes the design tool.
 
 ```sh
 code --uninstall-extension local-preview.night-shift
@@ -122,7 +133,7 @@ You can also use **Extensions → Theme Arts → Uninstall**. Your saved JSON li
 
 ## End-to-end verification
 
-Run `npm run test:container` with Docker. The Linux image uses a restricted build context and runs Chromium without network access. Each scenario creates a temporary theme library.
+Run the suites one at a time because they share compiled files. Run `npm run test:container` with Docker. The Linux image uses a restricted build context and runs Chromium without network access. Each scenario creates a temporary theme library.
 
 For native checks, use Node 24, run `npm ci --ignore-scripts` and install the browser with `npx playwright install --with-deps chromium --only-shell`.
 
@@ -130,7 +141,7 @@ For native checks, use Node 24, run `npm ci --ignore-scripts` and install the br
 - `npm run test:e2e` exercises the compiled editor and file writer through a browser bridge. It checks keyboard editing, recovery, WCAG A/AA rules with axe, forced colors and narrow layouts. On the code sample, use the left and right arrows to explore tokens and Enter to inspect.
 - `npm run test:vscode` installs Light and Dark packages in an isolated profile, checks rendered backgrounds and restores the previous selection. It downloads VS Code Stable unless `VSCODE_EXECUTABLE_PATH` points to the desktop executable. On headless Linux use `xvfb-run -a npm run test:vscode`.
 
-CI runs both checks on Windows, macOS and Linux. The performance scenario measures the 95th percentile across 100 preview updates after warmup and 30 saves using 246 colors, 241 syntax rules and three semantic styles. The preview target is below 50 ms from input to the next animation frame with the expected color. Disk verification and the full save round trip are reported separately. Frame timing approximates paint latency. Automated accessibility scans still require manual screen reader and usability follow-up.
+CI schedules regression, offline Marketplace, browser and native checks on Windows, macOS and Linux. The native suite loads the design tool from source. Full automation of the installed editor journey remains open under TA-20. The performance scenario measures the 95th percentile across 100 preview updates after warmup and 30 saves using 246 colors, 241 syntax rules and three semantic styles. The preview target is below 50 ms from input to the next animation frame with the expected color. Disk verification and the full save round trip are reported separately. Frame timing approximates paint latency. Automated accessibility scans still require manual screen reader and usability follow-up.
 
 ## Marketplace publishing
 
@@ -144,7 +155,7 @@ Acceptance can precede public availability. If the result is unknown, check [Mar
 
 ### Offline human review
 
-Run `npm run smoke:marketplace` with no credentials. Tests block network access and publishing subprocesses, build local VSIX files and simulate the Microsoft client. Review first release and update bytes, cancellation, denied access, changed packages, duplicate versions and uncertain responses. For a manual offline check, leave publishing disabled, use **Review local rehearsal** and choose **Simulate Publish**. No live Marketplace acceptance has been verified by this suite.
+Run `npm run smoke:marketplace` with no credentials. Tests block network access and publishing subprocesses, build local VSIX files and simulate the Microsoft client. Review first release and update bytes, cancellation, denied access, changed packages, duplicate versions and uncertain responses. For a manual offline check, leave publishing disabled, use **Review local rehearsal** and choose **Simulate Publish**. Live Marketplace acceptance requires separate human verification.
 
 ## License
 

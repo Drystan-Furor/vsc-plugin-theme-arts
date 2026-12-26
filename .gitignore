@@ -1,6 +1,14 @@
-# Local design work and user-supplied reference files
-/backlog.md
-/docs/
+# Only reviewed guides belong in Git. Other design notes and exports stay local.
+/docs/*
+!/docs/architecture.md
+!/docs/autosave.md
+!/docs/colors.md
+!/docs/editor.md
+!/docs/publishing.md
+!/docs/rebuild.md
+!/docs/repository.md
+!/docs/testing.md
+!/docs/theme-format.md
 /concept-color-theme.json
 /theme-arts/
 /.local/
