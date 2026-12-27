@@ -16,12 +16,22 @@
       "supported": true
     }
   },
-  "activationEvents": ["onStartupFinished"],
-  "main": "./out/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/host/extension.js",
   "contributes": {
     "themes": [
-      { "label": "Theme Arts Dark", "uiTheme": "vs-dark", "path": "./themes/dark.json" },
-      { "label": "Theme Arts Light", "uiTheme": "vs", "path": "./themes/light.json" }
+      {
+        "label": "Theme Arts Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/dark.json"
+      },
+      {
+        "label": "Theme Arts Light",
+        "uiTheme": "vs",
+        "path": "./themes/light.json"
+      }
     ],
     "commands": [
       {
@@ -94,12 +104,14 @@
   "scripts": {
     "test": "npm run compile && node --test --test-concurrency=3 --test-timeout=30000 \"integration/regression/*.test.cjs\"",
     "compile": "tsc",
-    "vscode:prepublish": "npm run compile",
+    "bundle": "npm run compile && node esbuild.cjs",
+    "vscode:prepublish": "npm run bundle",
     "smoke:marketplace": "npm run compile && node --test integration/marketplace.it.cjs",
     "test:e2e": "npm run compile && node --test integration/editor.e2e.cjs",
     "test:container": "docker build -f integration/Dockerfile -t theme-arts-e2e . && docker run --rm --init --network none --shm-size=1g theme-arts-e2e",
-    "test:vscode": "npm run compile && node integration/run-vscode.cjs",
-    "package:local": "vsce package --allow-missing-repository --no-rewrite-relative-links --out theme-arts-local.vsix",
+    "test:vscode": "npm run bundle && node integration/run-vscode.cjs",
+    "package": "vsce package --no-dependencies --out theme-arts.vsix",
+    "package:local": "vsce package --no-dependencies --no-rewrite-relative-links --out theme-arts-local.vsix",
     "install:local": "npm run package:local && code --install-extension ./theme-arts-local.vsix --force"
   },
   "devDependencies": {
@@ -109,6 +121,7 @@
     "@types/yauzl": "3.4.0",
     "@vscode/test-electron": "4.0.0",
     "axe-core": "4.14.1",
+    "esbuild": "0.28.2",
     "jszip": "3.10.2",
     "playwright": "1.62.1",
     "typescript": "5.9.3"
@@ -122,5 +135,9 @@
   },
   "overrides": {
     "minimatch": "11.0.23"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Drystan-Furor/vsc-plugin-theme-arts.git"
   }
 }
