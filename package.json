@@ -1,9 +1,9 @@
 {
   "name": "theme-arts",
-  "publisher": "theme-arts-local",
+  "publisher": "arts-ict",
   "description": "Design, preview and package VS Code color themes locally.",
   "displayName": "Theme Arts",
-  "version": "0.0.2",
+  "version": "1.0.2",
   "license": "Apache-2.0",
   "engines": {
     "vscode": "^1.74.0"
