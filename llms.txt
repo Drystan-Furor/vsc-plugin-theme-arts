@@ -1,0 +1,48 @@
+# Theme Arts
+
+> Theme Arts is a desktop Visual Studio Code extension for creating, importing, editing, previewing, saving, packaging and optionally publishing standalone VS Code color themes. It provides a miniature interactive workbench, local verified autosave, and temporary or persistent application to VS Code.
+
+The extension ID is `arts-ict.theme-arts` (see the manifest for the current version and supported VS Code range). Theme Arts is Apache-2.0 licensed. The editor extension and the standalone theme extensions it generates are separate products; generated themes have their own publisher, version and license.
+
+### Authoring and storage
+
+- Run **Theme Arts: New Theme** to choose Light or Dark, a starter (VS Code Standard, Gruvbox or Darcula), and a unique name. Use **Open Theme** to reopen a saved design or **Import Theme** to copy an existing standalone JSON theme.
+- Themes are stored on the desktop UI host in `$HOME/theme-arts/<slug>.json` (the local OS home on Windows as well), not in the workspace or a remote SSH/container home.
+- Workbench editing targets VS Code color IDs such as `editor.background` and `tab.border`. Search or click the miniature workbench, choose a property, and edit its color. Syntax editing targets ordered TextMate scopes; semantic editing targets semantic token selectors.
+- Completing an edit commits it without a Save button. **Saved** means the revision was verified on disk, not merely previewed. Unfinished edits and failed writes are not saved. Reset removes an override; undo and redo are supported. Resolve read-only access, recovery or external conflicts before packaging.
+- Theme JSON uses `name`, `type`, `colors`, `tokenColors`, `semanticHighlighting` and `semanticTokenColors` as applicable. Imports require standalone strict JSON; external includes and separate token files are unsupported. Workbench colors may support alpha; semantic foregrounds must be opaque. See the format guide for exact constraints.
+
+### Apply, distribute and troubleshoot
+
+- **Apply to Settings** persists the verified design in the current VS Code profile across reloads and restarts. **Apply to Session** is temporary until restore, window close or reload. Later edits remain in the miniature until reapplied. **Restore** ends a trial first or undoes the last distinct persistent application.
+- The live application uses the contributed Theme Arts Dark or Theme Arts Light base and scoped settings; other windows sharing the profile and Settings Sync may see changes. The miniature is approximate, and actual rendering depends on VS Code, overrides and language extensions. Use **Developer: Inspect Editor Tokens and Scopes** for actual syntax/semantic token inspection.
+- **Theme Arts: Package Theme** creates an independent local VSIX from a verified saved design, with separate listing and license metadata. Packaging requires Node 22 or newer in the VS Code host. **Theme Arts: Use Theme in VS Code** helps install or select the generated theme. The generated theme does not require the editor extension.
+- Publishing is opt-in via `themeArts.enableMarketplacePublishing` (machine scope, default false). A trusted window, a reviewed package and explicit public confirmation are required for live submission. The documented Azure DevOps Marketplace token is entered through a masked prompt and not saved. Offline rehearsal requires no live credentials. Do not retry an uncertain release without checking Marketplace Manager.
+- For development use Node 24, npm and the locked dependencies. Run `npm ci --ignore-scripts`, then the documented test suites sequentially. `npm run package` builds the editor VSIX using TypeScript checking, esbuild and vsce; `npm run package:local` builds the local installer. Neither command publishes.
+
+The linked documentation describes intended behavior; consult the manifest and source for the installed version, and test actual behavior before asserting compatibility. Full installed-editor journey automation and live Marketplace acceptance have documented verification gaps. This file is a documentation index, not an API, agent instruction file or guarantee of automatic AI discovery.
+
+## User documentation
+
+- [README](https://raw.githubusercontent.com/Drystan-Furor/vsc-plugin-theme-arts/master/README.md): Installation, first use, editing, application, troubleshooting and release workflow.
+- [Editor experience](https://raw.githubusercontent.com/Drystan-Furor/vsc-plugin-theme-arts/master/docs/editor.md): Starter palettes, inspector, preview, syntax, semantic styles and application.
+- [Autosave and recovery](https://raw.githubusercontent.com/Drystan-Furor/vsc-plugin-theme-arts/master/docs/autosave.md): Local library, verified revisions, recovery and concurrent editing.
+- [Color controls](https://raw.githubusercontent.com/Drystan-Furor/vsc-plugin-theme-arts/master/docs/colors.md): HEX, RGB, opacity, inheritance and accessibility.
+- [Theme format](https://raw.githubusercontent.com/Drystan-Furor/vsc-plugin-theme-arts/master/docs/theme-format.md): JSON compatibility, round-trip behavior and examples.
+- [Packaging and publishing](https://raw.githubusercontent.com/Drystan-Furor/vsc-plugin-theme-arts/master/docs/publishing.md): Independent theme VSIX, offline rehearsal, credentials and explicit release.
+
+## Technical reference
+
+- [Extension manifest](https://raw.githubusercontent.com/Drystan-Furor/vsc-plugin-theme-arts/master/package.json): Current version, extension ID, commands, settings, engine range, dependencies and scripts.
+- [Architecture](https://raw.githubusercontent.com/Drystan-Furor/vsc-plugin-theme-arts/master/docs/architecture.md): Desktop host, webview, storage and distribution boundaries.
+- [Test strategy](https://raw.githubusercontent.com/Drystan-Furor/vsc-plugin-theme-arts/master/docs/testing.md): Regression, browser, native VS Code and offline Marketplace checks and limitations.
+- [VS Code theme color reference](https://code.visualstudio.com/api/references/theme-color): Official workbench color IDs.
+- [VS Code color theme guide](https://code.visualstudio.com/api/extension-guides/color-theme): Official theme, TextMate and semantic token guidance.
+
+## Optional
+
+- [Product backlog](https://raw.githubusercontent.com/Drystan-Furor/vsc-plugin-theme-arts/master/backlog.md): Story specifications and acceptance criteria; historical status is not a current release guarantee.
+- [Rebuild guide](https://raw.githubusercontent.com/Drystan-Furor/vsc-plugin-theme-arts/master/docs/rebuild.md): Independent practice implementation, not instructions to modify an installed extension.
+- [Repository](https://github.com/Drystan-Furor/vsc-plugin-theme-arts): Source and issue navigation.
+- [Marketplace listing](https://marketplace.visualstudio.com/items?itemName=arts-ict.theme-arts): Listing for the manifest's publisher and extension name, if published.
+- [License](https://raw.githubusercontent.com/Drystan-Furor/vsc-plugin-theme-arts/master/LICENSE): Apache License 2.0.
