@@ -21,6 +21,9 @@ TA-01–14 are implemented. TA-15–16 have offline coverage for access and subm
 | [TA-27 Rebuild from the specification](#ta-27-rebuild-from-the-specification) | Documentation only | Rebuild kit provided. Independent rebuild unverified |
 | [TA-28 Apply to Settings](#ta-28-apply-to-settings) | 17, 18 | Implemented |
 | [TA-29 Browse workbench details](#ta-29-browse-workbench-details) | 06, 08 | Implemented |
+| [TA-30 Inspect individual workbench elements](#ta-30-inspect-individual-workbench-elements) | 06, 08, 22, 29 | Implemented in the miniature. Native visual comparison pending |
+| [TA-31 Match the local and connected status indicators](#ta-31-match-the-local-and-connected-status-indicators) | 17, 28, 30 | Implemented |
+| [TA-32 Edit connected colors from the local indicator](#ta-32-edit-connected-colors-from-the-local-indicator) | 31 | Implemented |
 
 ## Original priority estimates
 
@@ -332,3 +335,33 @@ As a theme designer I want to select tiny borders, separators and shadows and ed
 - Offer a dropdown for related properties and retain search, area and changed-only filtering. Browsing alone makes no writes.
 - Give miniature edges wider pointer targets. Show live detail samples for borders, separators and shadows even when the miniature lacks the surface.
 - Verify Escape cancels a preview, a committed edit changes only the chosen property, and undo restores its exact value. Keep the picker reachable and run accessibility checks in both modes.
+
+### TA-30 Inspect individual workbench elements
+
+As a theme designer I want to point at a specific part of a miniature VS Code window, try its interaction states and edit its colors without searching a long list.
+
+**First failing test** — Open Normal with distinct button background and hover colors. Hover a visible primary button, press it, release it and move away. Verify the colors and pressed feedback, selection of the button and zero writes. Choose its hover color, preview a change with the pointer in the inspector, cancel, then commit and undo just that key.
+
+- Match a platform-neutral desktop VS Code layout with individually selectable title controls, activity icons and badges, Explorer rows, tabs and actions, breadcrumbs, gutter, code, diagnostics, scrollbar, panel tabs, terminal, status items and widgets. Keep the main window visible. Include a button in Normal, offer a clear Editor scene and switch between Search, Diff, Notification, Debugging, Empty window, Controls, Command Palette and Context Menu.
+- Point or focus to identify a part. Click or use the keyboard to inspect it. Make thin borders, separators and shadows reachable without precise aiming. Samples run no commands.
+- Clicking a hovered part selects its normal color. Offer the selected part’s colors first, then its state and surrounding colors. For a button include text, fill, border, hover, focus and the containing widget’s shadow. Use real VS Code IDs only. Include a shortcut to filter the catalog to the component’s other colors. Keep full search, section browsing and custom IDs available separately.
+- Show transient hover, press and focus feedback. Offer one-click shortcuts for supported states and keep a chosen state visible while editing it. Browsing and changing state never save. Preserve autosave, Escape, undo, syntax and semantic inspection.
+- Verify mappings, both bases, narrow layouts and keyboard access. Distinguish shared colors and settings without a miniature sample.
+
+### TA-31 Match the local and connected status indicators
+
+As a designer I want clicking the bottom-left indicator to edit the colors VS Code uses in that window, with the same result from either Apply action.
+
+**First failing test** — Load separate standard and remote colors. In Normal, click the disconnected icon and verify the standard status bar roles. In Remote, verify the connected label uses the remote roles, including hover.
+
+- Explain that local indicator colors are shared with the bar. Keep connected colors independent and reveal the Remote scene when locating a remote color.
+- Apply the saved colors to Session and Settings, check both sets in the scoped profile, and restore the original settings. Changing scenes alone makes no edits.
+
+### TA-32 Edit connected colors from the local indicator
+
+As a designer I want to click the local indicator and choose any connected color directly from its property dropdown.
+
+**First failing test** — In Normal, click the bottom-left icon. Check the dropdown for the four remote foreground, background and hover keys. Choose each and verify the connected sample and exact edit target.
+
+- Group local and remote properties separately. Switch the preview to the selected indicator, including its hover state, without requiring a scene change or search.
+- Keep shared keys unique. Browsing makes no writes. Editing a remote color must preserve the local colors and support undo.

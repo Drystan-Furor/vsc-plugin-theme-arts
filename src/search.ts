@@ -9,6 +9,7 @@ function colorSearch(label: (id: string) => string, select: (id: string) => void
     const matches = document.getElementById('matches')!;
     const sections = document.querySelector<HTMLDetailsElement>('#sections')!;
     const groups = document.getElementById('groups')!;
+    const componentFilter = document.getElementById('componentFilter')!;
     const related = document.querySelector<HTMLSelectElement>('#related')!;
     const entries = new Map<string, { area: string; words: string }>();
     const extra = 'Custom colors';
@@ -103,6 +104,7 @@ function colorSearch(label: (id: string) => string, select: (id: string) => void
                 exact = true;
                 break;
             }
+            if (query.endsWith('.') && !id.toLowerCase().startsWith(lower)) continue;
             if (!terms.every(term => entry.words.includes(term))) continue;
             if (label(id).toLowerCase() === terms.join(' ')) {
                 groups.clear();
@@ -183,7 +185,9 @@ function colorSearch(label: (id: string) => string, select: (id: string) => void
             for (const key of keys) if (!entries.has(key)) index(key, extra);
             options();
         },
-        selected(id: string, collapse: boolean) {
+        selected(id: string, collapse: boolean, context?: {
+            name: string; local: string[]; groups: [string, string[]][]; choose: (key: string) => void;
+        }) {
             if (!entries.has(id)) {
                 index(id, extra);
                 options();
@@ -193,15 +197,35 @@ function colorSearch(label: (id: string) => string, select: (id: string) => void
                 sections.open = false;
                 groups.querySelector('details[open]')?.removeAttribute('open');
             }
-            const name = entries.get(id)!.area;
+            const prefix = id.split('.')[0] + '.';
+            const siblings = [...entries.keys()].filter(key => key.startsWith(prefix));
+            componentFilter.hidden = !context || !siblings.some(key => !context.local.includes(key));
+            componentFilter.textContent = 'All ' + prefix.slice(0, -1) + ' colors (' + siblings.length + ')';
+            componentFilter.onclick = () => {
+                clear();
+                search.value = prefix;
+                results();
+                search.focus();
+            };
+            const name = context?.name ?? entries.get(id)!.area;
             related.replaceChildren(new Option(name + ' · Choose property', ''));
-            for (const [key, entry] of entries) {
-                if (entry.area === name) related.add(new Option(key, key));
+            if (context) {
+                for (const [heading, keys] of context.groups) {
+                    if (!keys.length) continue;
+                    const group = document.createElement('optgroup');
+                    group.label = heading;
+                    for (const key of keys) group.append(new Option(key, key));
+                    related.append(group);
+                }
+            } else {
+                for (const [key, entry] of entries) {
+                    if (entry.area === name && (!siblings.length || key.startsWith(prefix))) related.add(new Option(key, key));
+                }
             }
             related.onchange = () => {
                 const key = related.value;
                 related.value = '';
-                if (key) select(key);
+                if (key) (context?.choose ?? select)(key);
             };
         },
         overlay(id: string) { return overlays.has(id); }

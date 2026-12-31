@@ -78,6 +78,8 @@ pre var { font-style:normal }
 #groups summary span { float:right; font:11px/1.6 var(--mono); color:var(--vscode-descriptionForeground,inherit) }
 #groups details[open] summary { position:sticky; top:0; background:var(--vscode-editor-background,#181a1f); z-index:1 }
 #sections summary:is(:hover,:focus-visible) { background:var(--vscode-list-hoverBackground,#85858522); outline-offset:-2px }
+#componentFilter { font-size:12px; color:var(--vscode-textLink-foreground,inherit); background:none; border:none;
+    padding:3px 0; margin-bottom:5px; text-decoration:underline; text-underline-offset:3px }
 #related { width:100%; margin:0 0 8px; font-size:12px }
 #matches { max-height:230px; overflow:auto; scrollbar-width:thin; overscroll-behavior:contain }
 #matches h3 { font-size:12px; margin:8px 0 4px; font-weight:600 }
@@ -149,29 +151,60 @@ pre var { font-style:normal }
 #locate,section button { margin-top:12px }
 #toggle { display:none }
 .tools { justify-content:space-between; margin-bottom:12px; flex-wrap:wrap }
-#candidate { overflow-wrap:anywhere }
-#frame { display:grid; grid-template-columns:42px 152px minmax(0,1fr); grid-template-rows:33px 36px 29px minmax(238px,1fr) 36px 88px 25px;
-    height:clamp(510px,calc(100vh - 180px),850px); border:1px solid var(--line); border-radius:5px; overflow:hidden;
+#states { display:flex; gap:3px }
+#colorEditor #states { margin-bottom:8px }
+#states button { padding:4px 8px; font-size:12px }
+#states [aria-pressed=true] { border-color:var(--accent); background:var(--vscode-list-activeSelectionBackground,#214974);
+    color:var(--vscode-list-activeSelectionForeground,#fff) }
+#candidate { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#frame { position:relative; container-type:inline-size; display:grid; grid-template-columns:46px clamp(148px,20%,240px) minmax(0,1fr);
+    grid-template-rows:36px 36px 28px minmax(238px,1fr) 36px 108px 25px;
+    height:clamp(530px,calc(100vh - 180px),850px); border:1px solid var(--line); border-radius:7px; overflow:hidden;
     grid-template-areas:'title title title' 'rail tree tabs' 'rail tree crumb' 'rail tree code' 'rail tree panel' 'rail tree terminal' 'status status status';
     font-size:12px; background:linear-gradient(var(--editor),var(--editor)),var(--base); color:var(--ink) }
 #frame button { display:block; border:0; border-radius:0; color:inherit; background:none; padding:0 10px;
     overflow:hidden; text-align:left; white-space:nowrap; text-overflow:ellipsis }
-#frame [data-bg],#frame [data-fg] { cursor:pointer }
-#frame .selected { box-shadow:inset 0 0 0 2px var(--accent) }
-#frame .candidate,#frame [data-bg]:hover,#frame [data-fg]:hover,#frame :focus-visible { outline:2px dashed var(--accent); outline-offset:-3px }
+#frame [data-bg],#frame [data-fg],#frame [role=button] { cursor:pointer }
+#frame [data-border] { border:1px solid }
+#frame .selected { box-shadow:inset 0 0 0 1px var(--accent) }
+#frame [data-border].selected { box-shadow:none; outline:1px dashed var(--accent); outline-offset:1px }
+#frame .candidate,#frame :is([data-bg],[data-fg],[role=button]):hover:not(:has(:hover:is(button,[role=button]))),#frame :focus-visible {
+    outline:1px dashed var(--accent); outline-offset:-2px }
+#frame [data-hover-bg]:is(:hover,[data-state=hover]) { background-color:var(--hoverBg) !important }
+#frame [data-hover-fg]:is(:hover,[data-state=hover]) { color:var(--hoverFg) !important }
+#frame [data-hover-border]:is(:hover,[data-state=hover]) { border-color:var(--hoverBorder) !important }
+#frame [data-press]:is(:active,[data-state=press]) { background-color:var(--press) !important }
+#frame [data-press-fg]:is(:active,[data-state=press]) { color:var(--pressFg) !important }
+#frame [data-focus]:is(:focus-visible,[data-state=focus]) { outline:2px solid var(--focus); outline-offset:-2px }
+#frame button:active { transform:translateY(1px) }
 #frame b { font-size:10px; color:var(--ts) }
-#frame .title { grid-area:title; text-align:center }
-.rail { grid-area:rail; display:flex; flex-direction:column; background:var(--rail) }
-.rail button { min-height:46px }
-
-.rail button:last-child,.tree button:last-child,.tabs button:last-child { flex:1 }
-.tree { grid-area:tree; display:flex; flex-direction:column; background:var(--tree) }
-#frame .tree button { display:flex; line-height:24px; align-items:baseline; gap:4px; padding:0 5px }
-.tree button:first-child { margin-top:8px }
-.tabs { grid-area:tabs; display:flex; overflow:auto; background:var(--tabs) }
-.tabs button { flex-shrink:0 }
-.activeTab,.fieldSample { position:relative; flex:none }
-.activeTab > button:first-child { height:100% }
+#frame .space { flex:1; min-width:18px; min-height:16px; padding:0 }
+#frame .bar,.title,.activeTab,.panel,.tabs,.crumb,.status { display:flex; align-items:stretch }
+#frame .tool { display:grid; place-items:center; padding:0; min-width:26px }
+#frame .tool svg,.command svg { width:16px; height:16px }
+#frame .title { grid-area:title; justify-content:center; gap:3px; align-items:center; padding:0 10px }
+.title .tool:first-child { margin-right:auto }
+.title .tool { height:24px }
+.title .tool:last-child { margin-left:auto }
+#frame .command { width:42%; height:24px; text-align:center; border-radius:6px; margin-inline:5px }
+.command svg { vertical-align:middle; margin-right:4px }
+.rail { grid-area:rail; position:relative; display:flex; flex-direction:column; background:var(--sample-activityBar-background) }
+#frame .rail button:not(.badge,.space) { display:grid; place-items:center; height:46px; padding:0; flex:none }
+#frame .badge { padding:0; width:24px; height:24px; border:3px solid transparent; background-clip:padding-box; border-radius:50%; text-align:center; font-size:11px; flex:none; align-self:center }
+.rail .badge { position:absolute; top:116px; right:3px; z-index:1 }
+.tree { grid-area:tree; display:flex; flex-direction:column; background:var(--sample-sideBar-background); overflow:auto }
+#frame .tree button:not(.space) { height:24px; padding:0 6px; flex:none }
+#frame .tree .bar button { height:36px; font-size:11px }
+.tree .bar button:first-child { flex:1 }
+#frame .tree .bar { background:var(--sample-sideBarTitle-background) }
+#frame .tree .heading { font-size:11px; font-weight:600; border-width:1px 0 0 }
+.files button { width:100% }
+.tabs { grid-area:tabs; overflow:auto; background:var(--sample-editorGroupHeader-tabsBackground) }
+.tabs button,.panel button,.status button,.crumb button { flex-shrink:0 }
+.activeTab { position:relative; flex:none; background:transparent }
+#frame .activeTab button:first-child { padding-right:38px }
+#frame .activeTab .tool { position:absolute; right:9px; top:6px; height:24px }
+#frame .tabs [data-hover-border] { border-bottom:1px solid transparent }
 #frame .edge { padding:0; position:absolute; z-index:2; overflow:visible; cursor:pointer }
 #frame .edge[data-cell]:not([data-cell=""]) { position:relative }
 #frame .edge:is(.top,.bottom) { height:6px; justify-self:stretch; left:0; right:0 }
@@ -203,45 +236,100 @@ pre var { font-style:normal }
 #detailSample[data-kind=border] span { border:2px solid var(--detail) }
 #detailSample[data-kind=separator] span { border-bottom:3px solid var(--detail) }
 #detailSample[data-kind=shadow] span { box-shadow:0 3px 10px 3px var(--detail) }
-.crumb { grid-area:crumb }
-.code { grid-area:code; display:flex; position:relative; background:var(--base); overflow:hidden }
-pre,#frame .gutter,.terminal { font:13px/24px var(--mono) }
+.crumb { grid-area:crumb; background:var(--sample-breadcrumb-background); overflow:auto }
+#frame .crumb button { padding:0 6px }
+.code { grid-area:code; display:flex; position:relative; background:var(--base); overflow:hidden; --row:24px }
+pre,#frame .gutter,.terminal { font:13px/var(--row,24px) var(--mono) }
 pre { margin:0; padding:9px; flex:1; overflow:auto; tab-size:2 }
-#frame .gutter { background:var(--editor); display:flex; justify-content:center; padding-top:9px; width:40px; flex:none }
-#frame .scroll { padding:0; flex:0 0 24px; height:45% }
+#frame .gutter { position:relative; padding-top:9px; width:50px; flex:none }
+#frame .gutter button { width:100%; text-align:right; padding-right:8px; height:var(--row) }
+#frame .gutter .change { position:absolute; left:0; width:24px; padding:0; background-clip:content-box; border-right:21px solid transparent }
+.gutter .modified { top:calc(9px + var(--row)*3) }
+.gutter .added { top:calc(9px + var(--row)*7) }
+#frame .track { order:1; flex:0 0 24px; display:flex; flex-direction:column; background:var(--sample-scrollbar-background); margin-right:3px }
+#frame .track button { padding:0; min-width:0; width:100% }
+#frame .scroll { height:45% }
+.minimap { position:relative; flex:0 0 68px }
+#frame .minimap button { position:absolute; inset:0; width:100%; padding:0 }
+#frame .map::before { content:''; position:absolute; inset:10px 4px auto; height:65px; opacity:.65;
+    background:repeating-linear-gradient(transparent 0 3px,var(--type) 3px 4px,transparent 4px 7px,var(--keyword) 7px 8px);
+    clip-path:polygon(0 0,85% 0,85% 18%,0 18%,0 29%,95% 29%,95% 38%,62% 38%,62% 48%,30% 48%,30% 58%,0 58%,0 72%,75% 72%,75% 100%,0 100%) }
+#frame .slider { height:32% }
+#frame .mark { inset:39px 0 auto auto; height:24px; border-block:9px solid transparent; background-clip:content-box; width:60%; min-width:24px }
+#frame .mark.error { top:68px; width:25% }
+#frame .cursor { display:inline-block; width:2px; height:1.2em; vertical-align:middle }
 pre em,pre i,pre q,pre u { font-style:normal; text-decoration:none }
 pre em { color:var(--keyword) }
 pre strong { font-weight:400; color:var(--type) }
 pre i { color:var(--comment) }
 pre u { color:var(--fn) }
 pre q { color:var(--str); quotes:none }
-.diagnostic { text-decoration:underline wavy }
-.overlay { position:absolute; top:6px; right:12px; box-shadow:0 3px 12px var(--shadow); display:flex; background:linear-gradient(var(--editor),var(--editor)),var(--base) }
-#frame .overlay, #frame .overlay button { padding:7px }
-#frame .overlay { z-index:3 }
-#frame #notice { padding:0 }
-#diff { flex-direction:column }
-.panel { grid-area:panel; font-size:11px }
-.terminal { grid-area:terminal; background:var(--terminal); padding:3px 0 }
-#frame .terminal button { width:100% }
-.status { grid-area:status; font-size:11px }
-.status span { float:right }
+#frame .diagnostic { text-decoration:underline wavy; border-width:0 0 1px }
+.overlay { cursor:pointer; position:absolute; top:8px; right:24px; box-shadow:0 3px 12px var(--sample-widget-shadow); display:flex; gap:5px;
+    background:var(--sample-editorWidget-background); z-index:3; border-radius:5px; max-width:calc(100% - 34px); padding:7px }
+#frame .overlay button { padding:4px 8px; border-radius:3px; min-height:26px }
+#frame .overlay .action { text-align:center; padding:4px 12px }
+#frame .overlay .action:hover { outline:none }
+#frame .overlay .bar { gap:6px }
+#frame #notice { top:auto; bottom:35px; right:12px; width:270px; max-width:calc(100% - 24px);
+    background:var(--sample-notifications-background); border:1px solid var(--sample-notificationToast-border); padding:6px 9px 10px }
+#notice .bar { align-items:center }
+#frame #notice .bar:first-child button:nth-child(2) { flex:1; padding-left:0 }
+#frame #notice [data-fg="notificationLink.foreground"] { margin-right:auto }
+#frame #notice .splitButton { position:relative; gap:0 }
+#frame .splitButton button:first-child { border-radius:3px 0 0 3px }
+#frame .splitButton .arrow { border-radius:0 3px 3px 0; width:24px; padding:0 }
+#frame .splitButton .edge { left:auto; right:19px }
+#frame .splitButton .edge::before { left:4px; top:4px; bottom:4px }
+#searchBox,#controls { border:1px solid var(--sample-editorWidget-border) }
+#searchBox .input { min-width:50px; width:120px }
+#debug { background:var(--sample-debugToolBar-background); border:1px solid var(--sample-debugToolBar-border) }
+#debug,#controls,[data-scene="Command Palette"] { right:50%; transform:translateX(50%) }
+.overlay:not(#searchBox,#debug) { flex-direction:column }
+#diff { background:var(--editor) }
+[data-scene="Context Menu"] { background:var(--sample-menu-background); border:1px solid var(--sample-menu-border) }
+[data-scene="Command Palette"] { background:var(--sample-quickInput-background) }
+#controls .bar:last-of-type { justify-content:flex-end }
+.panel { grid-area:panel; font-size:11px; background:var(--sample-panel-background); overflow:auto }
+.terminal { grid-area:terminal; position:relative; background:var(--sample-terminal-background); padding:9px 12px }
+#frame .terminal button { padding:0 4px; min-width:24px }
+#frame .terminal .space { position:absolute; inset:0; width:100%; height:100% }
+#frame .terminal .bar { position:relative; z-index:1; width:max-content }
+.status { grid-area:status; font-size:11px; background:var(--status); overflow:auto }
+#frame .status button { padding:0 7px }
+@container (max-width:680px) {
+    .minimap { flex-basis:26px }
+    #frame .panel button { padding-inline:5px }
+    #frame #notice { width:243px }
+    #frame #notice button { padding-inline:5px }
+}
+#preview { container-type:inline-size }
+@container (max-width:680px) {
+    #frame:has(#notice:not([hidden])) { grid-template-areas:'title title title' 'rail tree tabs' 'rail tree crumb'
+        'rail tree code' 'rail tree panel' 'rail tree terminal' 'rail tree toast' 'status status status';
+        grid-template-rows:36px 36px 28px minmax(238px,1fr) 36px 90px 102px 25px; min-height:595px }
+    #frame #notice { grid-area:toast; top:4px; bottom:auto; right:5px; max-width:calc(100% - 10px) }
+    #frame .terminal { padding-top:5px }
+}
 @media (max-width:880px) {
     main { display:flex; flex-direction:column-reverse; gap:15px; margin:12px 0 }
     aside,article { padding:0 }
     #split { display:none }
     #toggle { display:block; margin-bottom:8px }
-    #frame { height:495px; grid-template-columns:36px 120px minmax(0,1fr) }
+    #frame { height:545px; grid-template-columns:36px 140px minmax(0,1fr) }
 }
 @media (max-width:600px) {
-    #frame { grid-template-columns:32px minmax(0,1fr); grid-template-rows:28px 32px 26px 26px 214px 30px 80px 24px;
+    #frame { grid-template-columns:32px minmax(0,1fr); grid-template-rows:28px 32px 26px 26px 214px 30px 100px 24px;
         grid-template-areas:'title title' 'rail tree' 'rail tabs' 'rail crumb' 'rail code' 'rail panel' 'rail terminal' 'status status'; height:auto }
+    #frame:has(#notice:not([hidden])) { grid-template-areas:'title title' 'rail tree' 'rail tabs' 'rail crumb' 'rail code'
+        'rail panel' 'rail terminal' 'rail toast' 'status status';
+        grid-template-rows:28px 32px 26px 26px 225px 30px 80px 102px 24px; min-height:0 }
     .tree { flex-direction:row; overflow:auto }
-    #frame .tree button { display:block; margin:0; min-width:85px }
-    .tree br,.status span { display:none }
-    #frame .tree button { min-width:max-content }
+    #frame .tree button { display:block; margin:0; min-width:max-content }
+    .files { display:flex }
+    #frame .tree .bar button { height:26px }
+    .code { --row:21px }
     .tree { scrollbar-width:thin }
-    #frame .rail button { padding:0 5px }
     pre,#frame .gutter,.terminal { font:12px/21px var(--mono) }
     header { gap:6px; padding:8px 0 }
     .tools { gap:5px }

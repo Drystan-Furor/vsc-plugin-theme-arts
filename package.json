@@ -4,7 +4,7 @@
   "description": "Design, preview and package VS Code color themes locally.",
   "displayName": "Theme Arts",
   "icon": "icon.png",
-  "version": "1.0.2",
+  "version": "1.0.4",
   "license": "Apache-2.0",
   "engines": {
     "vscode": "^1.74.0"

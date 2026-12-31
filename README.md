@@ -2,7 +2,7 @@
 
 Design a light or dark color theme inside desktop VS Code. Click the part of the preview you want to change, pick a color and see the result as you edit. Your current theme stays in place until you apply the design.
 
-Want to change the line between tabs? Select it in the miniature VS Code window to find the relevant colors without looking up setting names or editing JSON. You can also style code, check contrast for supported color pairs and export a theme that works without Theme Arts.
+Want to change a button's hover color? Click **Open** in the sample notification, choose **Hover** and change the fill. You can find the right color without looking up setting names or editing JSON. You can also style code, check contrast for supported color pairs and export a theme that works without Theme Arts.
 
 ## Make your first theme
 
@@ -19,7 +19,7 @@ Theme Arts saves drafts as JSON files in `~/theme-arts`. Run **Theme Arts: Open 
 
 | In the editor | What you can change |
 | --- | --- |
-| **Workbench** | Select a region in the preview or browse colors by section. Search by color ID or use **Changed only** to review your edits. |
+| **Workbench** | Explore menus, search and debugging controls. Click a tab and choose **All tab colors** to see states outside the preview. Search by color ID or use **Changed only** to review your edits. |
 | **Syntax** | Change the color and font style of comments, strings and other code using TextMate rules. |
 | **Semantic** | Give specific symbols their own style. For example, use `variable.readonly:typescript` to distinguish read-only TypeScript variables. |
 
@@ -40,5 +40,7 @@ No publisher account is needed to design, apply or package a theme. **Publish th
 ## Troubleshooting
 
 If commands are missing, check that Theme Arts is enabled in your active profile and run **Developer: Reload Window**. If you see **Not saved**, keep the tab open and choose **Retry** or **Export Copy** before quitting. See [draft recovery](https://github.com/Drystan-Furor/vsc-plugin-theme-arts/blob/master/docs/autosave.md) for conflicts and recovered edits.
+
+For AI assistants, [llms.txt](llms.txt) lists commands, an importable theme and links to the guides. Both editor VSIX builds include it.
 
 [Editor guide](https://github.com/Drystan-Furor/vsc-plugin-theme-arts/blob/master/docs/editor.md) · [Development and testing](https://github.com/Drystan-Furor/vsc-plugin-theme-arts/blob/master/docs/development.md) · [Apache License 2.0](LICENSE)

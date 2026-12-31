@@ -1,0 +1,53 @@
+# Theme Arts
+
+> Theme Arts (`arts-ict.theme-arts`) is a desktop VS Code extension for creating, previewing and packaging light and dark color themes. Editing and packaging work offline without a publisher account.
+
+Install the editor with **Extensions: Install from VSIX…** and select `theme-arts.vsix` or `theme-arts-local.vsix`. Open the Command Palette with F1 and search for **Theme Arts**. Browser-only VS Code is unsupported.
+
+### Create and edit
+
+- **New Theme** (`themeArts.newTheme`) starts from VS Code Standard, Gruvbox or Darcula. **Open Theme** (`themeArts.openTheme`) reopens a design from the desktop machine's `~/theme-arts/` folder.
+- **Import Theme** (`themeArts.importTheme`) copies a standalone UTF-8 JSON file up to 4 MiB. Use strict JSON with unique keys, inline token rules and no external `include`. The source stays unchanged.
+- In **Workbench**, click the miniature or search for a color ID such as `editor.background`. Press Enter to commit a HEX value. **Syntax** edits ordered TextMate rules. **Semantic** edits selectors such as `variable.readonly:typescript`. Use **Developer: Inspect Editor Tokens and Scopes** to check real code.
+
+Save this example outside the library and import it as Night Shift.
+
+```json
+{
+  "name": "Night Shift",
+  "type": "dark",
+  "colors": { "editor.background": "#172334", "editor.foreground": "#E6EDF3" },
+  "tokenColors": [
+    { "scope": "comment", "settings": { "foreground": "#9CB2C9", "fontStyle": "italic" } }
+  ],
+  "semanticHighlighting": true,
+  "semanticTokenColors": { "variable.readonly:typescript": { "foreground": "#FFC66D" } }
+}
+```
+
+### Save, apply and restore
+
+Completed edits save automatically. **Saved** means the host verified the file on disk, here `~/theme-arts/night-shift.json`. If saving fails, keep the tab open and use **Retry** or **Export Copy**. For conflicts, compare both versions before choosing **Keep Both** or **Reload**.
+
+The miniature is approximate. **Apply to Session** tries the verified design until restore, window close or reload. **Apply to Settings** persists it in the current profile. Other windows sharing that profile may see changes. Apply again after editing. **Restore Previous Theme** (`themeArts.restoreTheme`) ends a trial first, then a second restore can undo the last saved application.
+
+### Export and publish
+
+- **Package Theme** (`themeArts.packageTheme`) exports the active saved design as a separate, standalone theme VSIX. Packaging requires Node.js 22 or newer in the VS Code extension host.
+- **Use Theme in VS Code** (`themeArts.useTheme`) guides installation of that package and selection in the theme picker.
+- **Publish theme to marketplace** (`themeArts.publishTheme`) reviews the verified package. The machine setting `themeArts.enableMarketplacePublishing` defaults to `false`. A public upload requires a trusted window, credentials and explicit confirmation. Enter credentials only in the masked prompt.
+
+## User guides
+
+- [Installation and troubleshooting](https://raw.githubusercontent.com/Drystan-Furor/vsc-plugin-theme-arts/master/README.md)
+- [Workbench, syntax and semantic editing](https://raw.githubusercontent.com/Drystan-Furor/vsc-plugin-theme-arts/master/docs/editor.md)
+- [Color controls and contrast](https://raw.githubusercontent.com/Drystan-Furor/vsc-plugin-theme-arts/master/docs/colors.md)
+- [Theme JSON and import compatibility](https://raw.githubusercontent.com/Drystan-Furor/vsc-plugin-theme-arts/master/docs/theme-format.md)
+- [Autosave, conflicts and recovery](https://raw.githubusercontent.com/Drystan-Furor/vsc-plugin-theme-arts/master/docs/autosave.md)
+- [Local packaging and Marketplace release](https://raw.githubusercontent.com/Drystan-Furor/vsc-plugin-theme-arts/master/docs/publishing.md)
+
+## Development
+
+- [Extension manifest, commands and build scripts](https://raw.githubusercontent.com/Drystan-Furor/vsc-plugin-theme-arts/master/package.json)
+- [Desktop host and webview architecture](https://raw.githubusercontent.com/Drystan-Furor/vsc-plugin-theme-arts/master/docs/architecture.md)
+- [Regression and end-to-end testing](https://raw.githubusercontent.com/Drystan-Furor/vsc-plugin-theme-arts/master/docs/testing.md)

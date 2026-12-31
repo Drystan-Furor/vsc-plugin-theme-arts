@@ -373,6 +373,7 @@ ${styles}
         <select id="area" aria-label="Color area"></select>
         <label><input id="changed" type="checkbox"> Changed only</label>
     </div>
+    <button id="componentFilter" hidden></button>
     <details id="sections">
         <summary>Browse by section</summary>
         <div id="groups"></div>
@@ -382,8 +383,9 @@ ${styles}
 <div id="colorEditor">
 <h2 id="label">Editor background</h2>
 <div id="origin"></div>
+<p id="indicatorHint" hidden></p>
 <div id="roles" role="group" aria-label="Color roles"></div>
-<select id="related" aria-label="More colors in this section"></select>
+<select id="related" aria-label="Related colors for the selected element"></select>
 <div id="detailSample" hidden><span>Detail preview</span></div>
 <p id="noSample" hidden>No sample for this setting</p>
 <div id="contrast" tabindex="0" role="group" aria-label="Text contrast">

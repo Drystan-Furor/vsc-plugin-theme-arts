@@ -47,11 +47,17 @@ Keep the first baseline across repeated session applications. Applying to Settin
 
 Above 880 CSS pixels, start with a 300-pixel inspector on the left and a flexible preview on the right. Allow resizing. In narrower splits stack the preview over the inspector with a way to collapse the preview. Keep search, selection and status accessible at 200% zoom. Use the host’s typography, spacing, focus, high contrast and reduced motion preferences.
 
-The inspector has Workbench, Syntax and Semantic modes. Workbench search accepts color IDs and names. Filter by area or **Changed only**. Use **Add custom ID** for valid extension colors. **Reset** removes an override. The preview has Normal, Debugging, Empty window, Search, Diff and Notification scenes.
+The inspector has Workbench, Syntax and Semantic modes. Workbench search accepts color IDs and names. Filter by area or **Changed only**. Use **Add custom ID** for valid extension colors. **Reset** removes an override. The platform-neutral preview keeps the main window in place as you switch scenes. **Normal** includes a sample notification with buttons. **Editor** clears the overlays. **Controls** shows an input, dropdown, radio buttons, a checkbox and actions. Use **Command Palette**, **Context Menu**, **Debugging**, **Empty window**, **Search**, **Diff** and **Notification** to inspect other surfaces.
+
+In **Normal**, click the bottom-left **›‹** icon to edit the shared `statusBar.background` and `statusBar.foreground`. These affect the entire local bar. In the same dropdown, choose **Remote indicator** → `statusBarItem.remoteBackground`, `statusBarItem.remoteForeground`, `statusBarItem.remoteHoverBackground` or `statusBarItem.remoteHoverForeground`. The preview switches to **Remote** automatically. Choose a **Local indicator** color to return. Both Apply actions carry both sets of colors. The preview scene does not connect to a remote host.
 
 Open **Browse by section** to see counts and expand a section. Tab to a property, then use Up, Down, Home or End and press Enter. Rows show a swatch, name, exact ID and saved value or **Inherited**. A checkerboard shows transparency or an unavailable inherited sample. Imported extension IDs appear under **Custom colors**. Clear filters with Escape to return to browsing.
 
-Use the dropdown below the selected color roles to switch properties in the same section. For example, click the active tab and select `tab.activeBorderTop`. Borders, separators and shadows have a larger detail preview, including properties without a corresponding miniature region.
+Click the sample **Open** button to inspect its normal color. Move the pointer on and off the button or hold it down to try its feedback. Use **Hover** to keep the hover fill visible while editing. **Rest** returns to the normal fill. **Focus** shows the shared focus border. Controls with a dedicated pressed color, such as the scrollbar, also offer **Pressed**. On a narrow split these shortcuts move into the inspector.
+
+The property dropdown groups colors for the selected part and its surroundings. On the primary button you can pick `button.border`, `button.separator` or the containing notification’s `widget.shadow`. Shared colors affect every sample using that key. Borders, separators and shadows have a larger detail preview. Press Escape in the color field to cancel an edit, or on a selected role to return to the sample.
+
+When a component has additional colors, the shortcut under the search filters opens its full list. For example, **All tab colors** finds the `tab.` keys, including unfocused states. The miniature maps 168 workbench IDs. The full catalog and imported keys remain available even when a setting has no visual sample.
 
 | Preview action | Target examples | Disambiguation |
 | --- | --- | --- |
