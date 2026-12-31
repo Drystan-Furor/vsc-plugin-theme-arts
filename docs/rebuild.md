@@ -12,7 +12,7 @@ git archive HEAD backlog.md docs README.md LICENSE | tar -xf - -C "$practice"
 printf '%s\n' "$practice"
 ```
 
-On Windows you can instead copy those four entries into an empty folder. Open only that folder in Codex. Initialize a new Git repository with a `master` branch, commit the kit, and use one feature branch per story. Keep the practice repository independent of the reference remote. Do not copy source, tests, lockfiles, real exports, credentials or built packages. The README describes the finished product. Its npm commands become available as you implement them.
+On Windows you can instead copy those four entries into an empty folder. Open only that folder in Codex. Initialize a new Git repository with a `master` branch, commit the kit, and use one feature branch per story. Keep the practice repository independent of the reference remote. Do not copy source, tests, lockfiles, real exports, credentials or built packages. The README describes the finished product. The npm commands in the [development guide](development.md) become available as you implement them.
 
 Use desktop VS Code, Node 24, npm and strict TypeScript. Begin with a minimal extension manifest, a CommonJS build from `src/` to `out/`, VS Code types and a Node test script. Give the practice extension a unique publisher and name. Use an isolated OS account or disposable environment for real editor trials. A separate VS Code profile alone still shares the OS home and theme library.
 
