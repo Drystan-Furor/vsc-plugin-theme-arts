@@ -23,7 +23,7 @@ On headless Linux prefix the native VS Code command with `xvfb-run -a`. Set `VSC
 | `npm test` | 131 Node regression cases in `integration/regression/`, including Chromium, synthetic fixtures and child hosts |
 | `npm run smoke:marketplace` | 12 offline checks in `integration/marketplace.it.cjs` covering packaging, credentials, simulated outcomes and direct client calls with fakes |
 | `npm run test:e2e` | 13 browser cases in `integration/editor.e2e.cjs` using compiled host logic, real files and a substituted VS Code panel |
-| `npm run test:vscode` | Electron extension host running the editor from source, generated Light and Dark VSIX installation, rendered backgrounds and profile restoration |
+| `npm run test:vscode` | Installed Theme Arts VSIX, generated Light and Dark themes, rendered backgrounds and profile restoration across two launches |
 | `npm run test:container` | Docker build and network-isolated Linux repeat of the browser suite. No Testcontainers library or native VS Code inside this job |
 
 The GitHub Actions workflow runs the first four suites on Ubuntu, Windows and macOS and the Docker job on Ubuntu. Configuration does not establish a passing run. Record results for each platform and check for skipped or cancelled cases.
@@ -57,7 +57,7 @@ The GitHub Actions workflow runs the first four suites on Ubuntu, Windows and ma
 
 Build with `npm run package:local`. Use a disposable OS home plus temporary user-data and extension directories. Install the editor with `code --user-data-dir <profile> --extensions-dir <extensions> --install-extension ./theme-arts-local.vsix`. Launch with those same directories and no development extension path. Verify the installed ID and version. Keep Settings Sync off.
 
-Run the exact [TA-20 scenario](../backlog.md#ta-20-installed-editor-journey). Capture the miniature and host colors separately, the reopened file and the profile settings before Apply and after Restore. Repeat the command after the tab closes. Record which steps were manual. Tear down the test instance and its temporary data even on failure. The native source-host suite is useful supporting evidence only.
+Run the exact [TA-20 scenario](../backlog.md#ta-20-installed-editor-journey). Capture the miniature and host colors separately, the reopened file and the profile settings before Apply and after Restore. Repeat the command after the tab closes. Record which steps were manual. Tear down the test instance and its temporary data even on failure. The native suite exercises the installed extension and calls the compiled ThemeSession directly. The full UI journey still needs separate verification.
 
 ## Autosave fault matrix
 

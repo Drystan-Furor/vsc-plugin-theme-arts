@@ -7,7 +7,9 @@ exports.run = async () => {
     const { workspace, extensions, window, commands } = vscode;
     const dir = process.env.ARTS_TEST_DIR;
     assert(dir && !workspace.workspaceFolders);
-    const editor = extensions.all.find(extension => extension.packageJSON.name === 'theme-arts');
+    const editor = extensions.getExtension('arts-ict.theme-arts');
+    assert(editor, 'Theme Arts VSIX missing from test profile');
+    assert.equal(await fs.realpath(path.dirname(editor.extensionPath)), await fs.realpath(path.join(dir, 'themes')));
     await editor.activate();
     const available = await commands.getCommands();
     for (const { command } of editor.packageJSON.contributes.commands) assert(available.includes(command), command);
@@ -20,8 +22,13 @@ exports.run = async () => {
         const panel = window.createWebviewPanel('sample', 'Theme test', 1, { enableScripts: true, localResourceRoots: [] });
         try {
             await new Promise((resolve, reject) => {
-                const timeout = setTimeout(() => reject(Error('Expected editor background ' + expected)), 10000);
+                let last = 'no webview message';
+                const timeout = setTimeout(() => reject(Error(
+                    `${process.env.ARTS_TEST_PHASE}: expected editor background ${expected}, got ${last} ` +
+                    `(theme: ${read('workbench.colorTheme')}, panel visible: ${panel.visible})`
+                )), 10000);
                 panel.webview.onDidReceiveMessage(color => {
+                    last = color;
                     if (color === expected) {
                         clearTimeout(timeout);
                         resolve();
@@ -29,7 +36,9 @@ exports.run = async () => {
                 });
                 panel.webview.html = `<body style="background:var(--vscode-editor-background)"><script>
                     const api = acquireVsCodeApi();
-                    setInterval(() => api.postMessage(getComputedStyle(document.body).backgroundColor), 100);
+                    const sample = () => api.postMessage(getComputedStyle(document.body).backgroundColor);
+                    sample();
+                    setInterval(sample, 100);
                 </script>`;
             });
         } finally {
@@ -44,6 +53,7 @@ exports.run = async () => {
         const restarted = new ThemeSession(storage);
         await restarted.restore();
         assert.equal(read('workbench.colorTheme'), 'Theme Arts Dark');
+        assert.equal(read('workbench.colorCustomizations')['[Theme Arts Dark]']['editor.background'], '#345678');
         await checkBackground('rgb(52, 86, 120)');
         assert.equal(read('editor.tokenColorCustomizations')['[Theme Arts Dark]'].textMateRules[0].scope, 'comment');
         assert.equal(read('editor.semanticTokenColorCustomizations')['[Theme Arts Dark]'].rules.variable, '#abcdef');

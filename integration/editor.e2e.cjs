@@ -151,9 +151,14 @@ for (const type of ['light', 'dark']) test('accessibility · ' + type, async t =
 test('reflow, forced colors, reduced motion and keyboard focus', async t => {
     const { page } = await (await library(t)).open();
     await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    // Simulate narrow glyphs even on platforms where the default font is wide enough.
+    const indicator = page.locator('#localIndicator');
+    await indicator.evaluate(button => button.style.fontSize = '8px');
     for (const width of [640, 320]) {
         await page.setViewportSize({ width, height: 450 });
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        const box = await indicator.boundingBox();
+        assert(box.width >= 24 && box.height >= 24, JSON.stringify(box));
         await page.locator('#toggle').press('Enter');
         assert(await page.isHidden('#preview'));
         await page.locator('#search').press('Tab');

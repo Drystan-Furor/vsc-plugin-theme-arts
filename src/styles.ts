@@ -297,6 +297,7 @@ pre q { color:var(--str); quotes:none }
 #frame .terminal .bar { position:relative; z-index:1; width:max-content }
 .status { grid-area:status; font-size:11px; background:var(--status); overflow:auto }
 #frame .status button { padding:0 7px }
+#localIndicator { min-inline-size:24px }
 @container (max-width:680px) {
     .minimap { flex-basis:26px }
     #frame .panel button { padding-inline:5px }
