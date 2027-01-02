@@ -43,8 +43,16 @@ export async function acquire(dir: string, file: string, confirm: () => Promise<
                 const code = (error as NodeJS.ErrnoException).code;
                 if (!['EEXIST', 'ENOTEMPTY', 'EPERM', 'EACCES'].includes(code ?? '')) throw error;
             }
-            if (attempt || !(await fs.lstat(lock)).isDirectory()) return;
-            const entries = await fs.readdir(lock);
+            if (attempt) return;
+            let entries: string[];
+            try {
+                if (!(await fs.lstat(lock)).isDirectory()) return;
+                entries = await fs.readdir(lock);
+            } catch (error) {
+                // A competing writer can release the lock between rename and inspection.
+                if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue;
+                throw error;
+            }
             const prior = entries[0];
             if (entries.length !== 1 || !dead(prior) || !await confirm() || !dead(prior)) return;
             await remove(lock, prior);

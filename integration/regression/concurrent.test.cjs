@@ -60,6 +60,22 @@ test('TA-04 independent themes and reload after writer dies', async (t) => {
     assert.equal(loaded.value, '#123456');
     assert.equal(loaded.prompts.length, 1);
 });
+for (const operation of ['lstat', 'readdir']) {
+    test('TA-04 retry if another writer releases the lock before ' + operation, async (t) => {
+        const { acquire } = require('../../out/writer');
+        const { dir } = await setup(t);
+        const first = await acquire(dir, 'night.json', assert.fail);
+        const inspect = fs.promises[operation];
+        t.mock.method(fs.promises, operation, async (file, ...args) => {
+            if (file.endsWith('.lock')) await first.release();
+            return inspect(file, ...args);
+        });
+        const next = await acquire(dir, 'night.json', assert.fail);
+        assert(next);
+        await next.check();
+        await next.release();
+    });
+}
 test('TA-04 stale recovery cancelled and simultaneous claim', async (t) => {
     const { host } = await setup(t);
     const writer = host();
